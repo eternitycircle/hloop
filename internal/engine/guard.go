@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"hloop/internal/store"
 )
 
 // gitOut runs git and returns trimmed stdout.
@@ -189,4 +191,57 @@ func revertPath(top, rel string) error {
 		return err
 	}
 	return os.Remove(filepath.Join(top, filepath.FromSlash(rel)))
+}
+
+// CheckPathScope checks changed repo-relative paths against g.AllowedPaths and
+// g.DeniedPaths and returns any violating paths.
+func CheckPathScope(g store.Guards, changed []string) []string {
+	if len(g.AllowedPaths) == 0 && len(g.DeniedPaths) == 0 {
+		return nil
+	}
+	if g.PathScope == store.GuardOff {
+		return nil
+	}
+	var bad []string
+	for _, p := range changed {
+		norm := filepath.ToSlash(strings.TrimPrefix(p, "./"))
+		denied := false
+		for _, pat := range g.DeniedPaths {
+			if matchPathPattern(pat, norm) {
+				denied = true
+				break
+			}
+		}
+		if denied {
+			bad = append(bad, norm)
+			continue
+		}
+		if len(g.AllowedPaths) > 0 {
+			ok := false
+			for _, pat := range g.AllowedPaths {
+				if matchPathPattern(pat, norm) {
+					ok = true
+					break
+				}
+			}
+			if !ok {
+				bad = append(bad, norm)
+			}
+		}
+	}
+	return bad
+}
+
+func matchPathPattern(pattern, path string) bool {
+	pattern = filepath.ToSlash(strings.TrimSpace(pattern))
+	if pattern == "" {
+		return false
+	}
+	if strings.HasSuffix(pattern, "/") {
+		return strings.HasPrefix(path, pattern)
+	}
+	if ok, _ := filepath.Match(pattern, path); ok {
+		return true
+	}
+	return path == pattern || strings.HasPrefix(path, pattern+"/")
 }

@@ -3,7 +3,7 @@
 
 The complete history of the loop, oldest first. Nothing is ever removed. PROGRESS.md shows only the current state and the latest finished tasks.
 
-**Totals:** 5 done, 0 in progress, 2 pending, 0 skipped, 0 awaiting approval. 0 blocker(s) raised, 0 review(s), 3 decision(s) recorded.
+**Totals:** 14 done, 0 in progress, 0 pending, 0 skipped, 0 awaiting approval. 0 blocker(s) raised, 0 review(s), 3 decision(s) recorded.
 
 ## Finished tasks
 
@@ -14,6 +14,15 @@ The complete history of the loop, oldest first. Nothing is ever removed. PROGRES
 | 3 | **T3** 0.5.0: PRD, spec layout, tour, docs | 2026-10-15 08:19 | 4e68323 | - | - |
 | 4 | **T4** 0.6.0: releases and technical writer | 2026-10-15 08:19 | c33c989 | - | - |
 | 5 | **T5** 0.6.0 documentation pass | 2026-10-15 08:19 | d02d396 | - | - |
+| 6 | **T7** Check the test-count claim in README Verification status | 2026-12-14 06:52 | 6e29984 | - | - |
+| 7 | **T6** Run go vet and static scanners | 2026-12-14 06:53 | 6e29984 | - | - |
+| 8 | **T8** Review and triage gosec static analysis findings | 2026-12-14 07:19 | 6e29984 | - | - |
+| 9 | **T9** Add unified setup/configuration command for harness, model tiers, and agents | 2026-12-14 07:19 | 6e29984 | - | - |
+| 10 | **T10** Improve Telegram bot command help and project inspection UX | 2026-12-14 07:23 | 6e29984 | - | - |
+| 11 | **T11** Add Slack, Discord, Microsoft Teams, and signed generic webhook notifications with corporate channel policy | 2026-12-14 08:12 | 6e29984 | - | - |
+| 12 | **T12** Implement TOTP 2FA step-up authentication for remote bot commands | 2026-12-14 08:12 | 6e29984 | - | - |
+| 13 | **T13** Add sandbox execution mode (docker/bwrap), agent env scrubbing, and env-var secret references | 2026-12-14 08:12 | 6e29984 | - | - |
+| 14 | **T14** Add path allowlist/denylist guardrails and structured JSONL audit logging | 2026-12-14 08:12 | 6e29984 | - | - |
 
 ## Timeline
 
@@ -36,3 +45,28 @@ The complete history of the loop, oldest first. Nothing is ever removed. PROGRES
 - 08:19 I4 idea parked: Drive the interactive flows (init --ai, spec -i, adopt --interactive) with a person
 - 08:19 L1 lesson proposed: Run tests with go test ./... ; cmd/hloop e2e tests take about 50 s. No third-party dependencies.
 - 08:19 L2 lesson proposed: Never edit .loop/ledger.json or generated .loop/*.md by hand; use hloop commands.
+
+### 2026-12-14
+- 06:52 T7 finished: Check the test-count claim in README Verification status (6e29984). Updated README.md test count from 127 to 128 to match go test -v ./...
+- 06:53 T8 queued: Review and triage gosec static analysis findings (from cli)
+- 06:53 T6 finished: Run go vet and static scanners (6e29984). go vet clean; govulncheck 0 third-party vulns (stdlib only on Go 1.26.8); gosec 97 findings queued as T8 for triage
+- 06:53 T9 queued: Add unified setup/configuration command for harness, model tiers, and agents (from cli)
+- 07:11 T10 queued: Improve Telegram bot command help and project inspection UX (from cli)
+- 07:19 T8 finished: Review and triage gosec static analysis findings (6e29984). Hardened tar extraction (G110) and file/dir permissions (G301/G306); triaged remaining gosec items
+- 07:19 T9 finished: Add unified setup/configuration command for harness, model tiers, and agents (6e29984). Implemented hloop setup command and global UserDefaults inheritance in hloop init
+- 07:23 T10 finished: Improve Telegram bot command help and project inspection UX (6e29984). Improved Telegram bot /help readability and added inline project-switch buttons to /projects
+- 08:04 T11 queued: Add Slack, Discord, Microsoft Teams, and signed generic webhook notifications with corporate channel policy (from cli)
+- 08:04 T12 queued: Implement TOTP 2FA step-up authentication for remote bot commands (from cli)
+- 08:04 T13 queued: Add sandbox execution mode (docker/bwrap), agent env scrubbing, and env-var secret references (from cli)
+- 08:04 T14 queued: Add path allowlist/denylist guardrails and structured JSONL audit logging (from cli)
+- 08:12 T11 finished: Add Slack, Discord, Microsoft Teams, and signed generic webhook notifications with corporate channel policy (6e29984). Added Slack, Discord, Microsoft Teams, HMAC-SHA256 signed generic webhook, and corporate channel policy
+- 08:12 T12 finished: Implement TOTP 2FA step-up authentication for remote bot commands (6e29984). Implemented RFC 6238 TOTP 2FA step-up authentication for remote bot commands
+- 08:12 T13 finished: Add sandbox execution mode (docker/bwrap), agent env scrubbing, and env-var secret references (6e29984). Added docker/bwrap sandbox wrapping, agent env secret scrubbing, and env:VAR secret references
+- 08:12 T14 finished: Add path allowlist/denylist guardrails and structured JSONL audit logging (6e29984). Added allowed_paths/denied_paths guardrails and structured JSONL audit logging
+- 09:56 L3 lesson active: Run a security audit after each code change to ensure proper security procedures and no regressions
+- 10:57 I5 idea parked: this is a test to see if it authenticates
+
+## Decisions made
+- 2026-12-14 D1: Default branch name: main or master: Default branch is main (matches CI workflows and origin/main)
+- 2026-12-14 D2: Real GitHub repo for install URLs: Real GitHub repo configured in commit ad556ec
+- 2026-12-14 D3: CI Go version vs go.mod: Aligned go.mod and CI on Go 1.24

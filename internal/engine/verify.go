@@ -182,11 +182,11 @@ func untar(r io.Reader, dest string) error {
 		target := filepath.Join(dest, name)
 		switch h.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(target, 0o755); err != nil {
+			if err := os.MkdirAll(target, 0o750); err != nil {
 				return err
 			}
 		case tar.TypeReg:
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
 				return err
 			}
 			mode := os.FileMode(0o644)
@@ -197,18 +197,19 @@ func untar(r io.Reader, dest string) error {
 			if err != nil {
 				return err
 			}
-			if _, err := io.Copy(f, tr); err != nil {
-				f.Close()
+			const maxExportFileBytes = 256 << 20 // 256 MiB per file cap (G110)
+			if _, err := io.Copy(f, io.LimitReader(tr, maxExportFileBytes)); err != nil {
+				_ = f.Close()
 				return err
 			}
-			f.Close()
+			_ = f.Close()
 		case tar.TypeSymlink:
 			link := h.Linkname
 			resolved := filepath.Join(filepath.Dir(target), filepath.FromSlash(link))
 			if rooted(link) || !strings.HasPrefix(resolved, filepath.Clean(dest)+string(os.PathSeparator)) {
 				continue
 			}
-			_ = os.MkdirAll(filepath.Dir(target), 0o755)
+			_ = os.MkdirAll(filepath.Dir(target), 0o750)
 			_ = os.Symlink(link, target)
 		}
 	}

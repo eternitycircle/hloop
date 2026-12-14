@@ -8,20 +8,30 @@
 - None
 
 ## Pending Task Queue
-- [ ] **T6** Run go vet and static scanners
-- [ ] **T7** Check the test-count claim in README Verification status
+- Empty
 
 ## Completed Tasks
-- [x] **T1** 0.3.0 baseline: harness-agnostic CLI (dddc3eb)
-  - Single-binary hloop with adapters, loop engine, trust fingerprinting, agents, phone control and scheduling.
-- [x] **T2** 0.4.0: acceptance criteria, gates and guardrails (f11736a)
-  - Added criteria, gates, red/green proof, guardrail detectors, GUARDRAILS.md, CURRENT.md, reports, hloop spec and spec check, ideas, lessons and model tiers.
-- [x] **T3** 0.5.0: PRD, spec layout, tour, docs (4e68323)
-  - Added PROGRESS_LOG.md, spec --project, --from, hloop tour, hloop docs, skill install --agents-md, PRD.md rename.
-- [x] **T4** 0.6.0: releases and technical writer (c33c989)
-  - Added hloop release, tech-writer agent, docs agent mode and release documentation.
+- 4 earlier finished task(s) not shown here; the complete history is in PROGRESS_LOG.md
 - [x] **T5** 0.6.0 documentation pass (d02d396)
   - Updated docs for 0.6.0.
+- [x] **T6** Run go vet and static scanners (6e29984)
+  - go vet clean; govulncheck 0 third-party vulns (stdlib only on Go 1.26.8); gosec 97 findings queued as T8 for triage
+- [x] **T7** Check the test-count claim in README Verification status (6e29984)
+  - Updated README.md test count from 127 to 128 to match go test -v ./...
+- [x] **T8** Review and triage gosec static analysis findings (6e29984)
+  - Hardened tar extraction (G110) and file/dir permissions (G301/G306); triaged remaining gosec items
+- [x] **T9** Add unified setup/configuration command for harness, model tiers, and agents (6e29984)
+  - Implemented hloop setup command and global UserDefaults inheritance in hloop init
+- [x] **T10** Improve Telegram bot command help and project inspection UX (6e29984)
+  - Improved Telegram bot /help readability and added inline project-switch buttons to /projects
+- [x] **T11** Add Slack, Discord, Microsoft Teams, and signed generic webhook notifications with corporate channel policy (6e29984)
+  - Added Slack, Discord, Microsoft Teams, HMAC-SHA256 signed generic webhook, and corporate channel policy
+- [x] **T12** Implement TOTP 2FA step-up authentication for remote bot commands (6e29984)
+  - Implemented RFC 6238 TOTP 2FA step-up authentication for remote bot commands
+- [x] **T13** Add sandbox execution mode (docker/bwrap), agent env scrubbing, and env-var secret references (6e29984)
+  - Added docker/bwrap sandbox wrapping, agent env secret scrubbing, and env:VAR secret references
+- [x] **T14** Add path allowlist/denylist guardrails and structured JSONL audit logging (6e29984)
+  - Added allowed_paths/denied_paths guardrails and structured JSONL audit logging
 
 ## Ideas (parked; never worked on until a human promotes one)
 - I1 Verify Cursor, Devin, Muse, OpenClaw and agy adapters against real CLIs (needs vendor accounts)

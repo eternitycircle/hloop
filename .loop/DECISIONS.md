@@ -5,14 +5,20 @@ Status is `Open`, `Decided`, or `Revisit`. Agents must read this before any task
 
 ---
 
-### D1. Default branch name: main or master: **Open**
+### D1. Default branch name: main or master: **Decided**
 - Options under consideration: main (CI workflows and docs assume it) | master (this repo's actual branch)
 - Needs: Which name the real remote uses; ci.yml triggers on push to main only
+- Decision: Default branch is main (matches CI workflows and origin/main)
+- Date: 2026-12-14
 
-### D2. Real GitHub repo for install URLs: **Open**
+### D2. Real GitHub repo for install URLs: **Decided**
 - Options under consideration: run scripts/set-repo.sh <user>/<repo> | keep OWNER placeholder
 - Needs: The owner/repo name to publish under
+- Decision: Real GitHub repo configured in commit ad556ec
+- Date: 2026-12-14
 
-### D3. CI Go version vs go.mod: **Open**
+### D3. CI Go version vs go.mod: **Decided**
 - Options under consideration: keep CI at 1.24, go.mod 1.22 | align both
 - Needs: Whether Go 1.22 must be supported and tested
+- Decision: Aligned go.mod and CI on Go 1.24
+- Date: 2026-12-14

@@ -31,6 +31,7 @@ New here?  hloop tour          interactive walkthrough on a demo project (rerun 
 Reference: hloop docs [topic]  built-in documentation;  hloop help <command>
 
 Set up
+  hloop setup [--project]       configure default harness, model tier, and agents (global or per-project)
   hloop init [dir]              new project: questionnaire (or --ai interview) -> .loop/ files
   hloop adopt [dir]             existing project: scan the repo and have your harness write the .loop/ files
   hloop projects                list/add/remove registered projects
@@ -71,10 +72,14 @@ Agents
   hloop review run|submit|list              independent review of recent work
   hloop adapter list|check|show|add         harness CLIs hloop can drive
 
-Phone
-  hloop notify setup ntfy|telegram          one-way alerts or two-way chat (pair with a one-time code)
-  hloop notify test|status|off|listen
-  hloop notify service install|remove       keep the chat listener running
+Notifications & Remote Control
+  hloop notify setup slack|discord|teams|webhook|telegram|ntfy
+  hloop notify test|status|off [channel|all]|listen
+  hloop notify totp setup|disable|status        2FA step-up auth for remote commands
+  hloop notify policy allow|disable|clear|show  restrict allowed notification channels
+  hloop notify role set|list|remove             RBAC roles (viewer/approver/admin) by immutable user ID
+  hloop notify service install|remove           keep the chat listener running
+  hloop relay serve|connect|status              self-hosted multi-user relay for one shared workspace bot
 
 Other
   hloop trust [--show]          review and approve a project's loop configuration (needed after a clone/pull or if it changed)
@@ -98,11 +103,11 @@ func main() {
 	}
 	name, args := os.Args[1], os.Args[2:]
 	cmds := map[string]func([]string) error{
-		"init": cmdInit, "adopt": cmdAdopt, "projects": cmdProjects, "doctor": cmdDoctor, "config": cmdConfig,
+		"setup": cmdSetup, "init": cmdInit, "adopt": cmdAdopt, "projects": cmdProjects, "doctor": cmdDoctor, "config": cmdConfig,
 		"run": cmdRun, "status": cmdStatus, "pause": cmdPause, "resume": cmdResume, "logs": cmdLogs,
 		"task": cmdTask, "blocker": cmdBlocker, "decision": cmdDecision, "note": cmdNote, "plan": cmdPlan,
 		"agent": cmdAgent, "review": cmdReview, "adapter": cmdAdapter,
-		"notify": cmdNotify, "schedule": cmdSchedule, "trust": cmdTrust,
+		"notify": cmdNotify, "relay": cmdRelay, "schedule": cmdSchedule, "trust": cmdTrust,
 		"spec": cmdSpec, "gate": cmdGate, "idea": cmdIdea, "lesson": cmdLesson, "skill": cmdSkill,
 		"docs": cmdDocs, "tour": cmdTour, "help": cmdHelp, "__tour-agent": cmdTourAgent, "release": cmdRelease,
 	}

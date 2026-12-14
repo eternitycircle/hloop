@@ -15,6 +15,7 @@ Every command accepts `-C <dir-or-project-name>` to act on a project other than 
 
 | Command | Does |
 |---|---|
+| `hloop setup [--project] [--show] [--adapter ..] [--tier ..] [--agents ..]` | configure default harness, model tier, and agents (global or per-project) |
 | `hloop init [--ai] [--from PATH]... [--yes] [--adapter NAME] [--name NAME]` | new project: questionnaire, or an AI interview (`--ai`) |
 | `hloop init --verify` | are the documents complete enough to start? |
 | `hloop init --upgrade [--refresh-prompts]` | add what a project made by an older hloop is missing |
@@ -91,13 +92,18 @@ Every command accepts `-C <dir-or-project-name>` to act on a project other than 
 | `hloop agent list\|order ..\|remove NAME\|run NAME [instruction]\|tier NAME TIER` | manage agents |
 | `hloop adapter list\|show\|check\|test\|add\|import\|learn\|guide` | harness definitions |
 
-## Phone
+## Notifications & Remote Control
 
 | Command | Does |
 |---|---|
-| `hloop notify setup ntfy\|telegram` | connect a phone |
-| `hloop notify test\|status\|off\|listen` | try, inspect, disable, run the chat listener |
-| `hloop notify service install\|remove` | keep the listener running |
+| `hloop notify setup slack\|discord\|teams\|webhook\|telegram\|ntfy` | connect a notification or 2-way chat channel (`--bot` for Slack/Discord, `--sso` for Teams) |
+| `hloop notify mode slack\|discord\|teams 1-way\|2-way` | switch between 1-way alerts and 2-way control |
+| `hloop notify test\|status\|off [channel\|all]\|listen` | try, inspect, disable, or run all configured 2-way listeners |
+| `hloop notify totp setup\|disable\|status` | 2FA step-up auth (`/unlock <code>`) for high-impact remote commands |
+| `hloop notify policy allow\|disable\|clear\|show` | restrict allowed notification channels |
+| `hloop notify role set\|list\|remove` | RBAC roles (`viewer`/`approver`/`admin`) by immutable user ID |
+| `hloop notify service install\|remove` | keep the chat listener running |
+| `hloop relay serve\|connect\|status` | self-hosted multi-user relay for one shared workspace bot |
 
 ## Configuration
 
@@ -118,6 +124,13 @@ Every command accepts `-C <dir-or-project-name>` to act on a project other than 
 | `notify_events` | all | see `hloop docs phone` |
 | `path_extra` | | extra PATH entries for harnesses and gates |
 | `tdd` | off | red/green proof for code tasks |
+| `sandbox.mode` | none | `none`, `docker`, or `bwrap` |
+| `sandbox.image` | | container image for `docker` mode |
+| `sandbox.network` | none | `none` or `bridge` |
+| `sandbox.skip_permissions` | false | allow `--dangerously-skip-permissions` |
+| `guard.allowed_paths` | | comma-separated repo path prefixes/globs |
+| `guard.denied_paths` | | comma-separated repo path prefixes/globs |
+| `guard.path_scope` | off | `block`, `notify`, or `off` |
 | `guard.protected_branches` | main,master | for `protected_commit` |
 | `guard.history_rewrite` | block | block, notify or off |
 | `guard.protected_commit` | notify | |

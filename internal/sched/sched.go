@@ -225,10 +225,10 @@ func Install(s Spec) (string, error) {
 		return "Task Scheduler task " + s.label(), nil
 	case "darwin":
 		path := plistPath(s)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			return "", err
 		}
-		if err := os.WriteFile(path, []byte(Plist(s)), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(Plist(s)), 0o600); err != nil {
 			return "", err
 		}
 		uid := fmt.Sprint(os.Getuid())

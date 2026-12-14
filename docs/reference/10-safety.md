@@ -13,7 +13,9 @@ Unattended harnesses run with their own approval prompts **disabled**: anything 
 - **Lessons and phone input wait for you.** Lessons an agent proposes are not shown to any agent until you approve them. Tasks and notes from the phone are held by default.
 - **Planning agents are boxed in.** `loop-only` agents (reviewers, planners, spec writer, project definer) may change only `.loop/`; anything else is reverted and reported.
 - **"Done" is checked.** Gates and the red/green proof are run by hloop itself.
-- **Risky git actions are detected.** History rewrites stop the loop by default; commits on `main`, dependency changes and mass deletions notify you.
+- **Risky git actions and path scopes are enforced.** History rewrites stop the loop by default; commits on `main`, dependency changes and mass deletions notify you. Configure `guard.allowed_paths`, `guard.denied_paths`, and `guard.path_scope` (`block` / `notify`) to restrict where agents may edit.
+- **Optional sandboxing.** Set `sandbox.mode` to `docker` or `bwrap` (with `sandbox.network` `none` or `bridge`) via `hloop config set`.
+- **Remote control is locked down.** Slack, Discord, and Teams bots lock to your immutable platform User ID by default (with explicit `viewer`/`approver`/`admin` RBAC via `hloop notify role`). Optional RFC 6238 TOTP 2FA (`hloop notify totp setup`) gates high-impact commands behind `/unlock <code>`, corporate policies (`HLOOP_ALLOWED_CHANNELS` / `hloop notify policy`) restrict channels, `env:VAR` avoids plaintext secrets (and `HLOOP_*` secret env vars are stripped from agent subprocesses), and all remote commands are logged to `.loop/audit.jsonl`.
 
 ## What it cannot do
 
@@ -27,6 +29,6 @@ Unattended harnesses run with their own approval prompts **disabled**: anything 
 1. VM / container / dedicated user for unattended runs.
 2. Minimal credentials; no production keys.
 3. Review diffs before merging; you are the final reviewer.
-4. Telegram two-step verification, or ntfy only.
+4. Enable 2FA (`hloop notify totp setup` and your chat provider's 2FA), use `env:VAR` for tokens/webhooks, or use 1-way alerts only.
 5. After cloning a repo that has `.loop/`: `hloop trust --show` and read it before approving.
 6. Bound runaway agents: `agent_timeout_minutes`, `max_turns_per_run`, and the harness's own budget flags.

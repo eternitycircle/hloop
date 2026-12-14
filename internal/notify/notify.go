@@ -79,14 +79,26 @@ func NewDispatcher(out io.Writer) *Dispatcher {
 	return &Dispatcher{G: g, Out: out, HTTP: &http.Client{Timeout: 20 * time.Second}, DesktopFn: Desktop}
 }
 
-// Channels lists configured channels.
+// Channels lists configured and policy-allowed channels.
 func (d *Dispatcher) Channels() []string {
 	var c []string
-	if d.G.Ntfy.Topic != "" {
+	if d.G.Ntfy.Topic != "" && store.ChannelAllowed(d.G, "ntfy") {
 		c = append(c, "ntfy")
 	}
-	if d.G.Telegram.Token != "" && d.G.Telegram.ChatID != 0 {
+	if store.ResolveSecret(d.G.Telegram.Token) != "" && d.G.Telegram.ChatID != 0 && store.ChannelAllowed(d.G, "telegram") {
 		c = append(c, "telegram")
+	}
+	if (store.ResolveSecret(d.G.Slack.WebhookURL) != "" || (store.ResolveSecret(d.G.Slack.BotToken) != "" && d.G.Slack.ChannelID != "")) && store.ChannelAllowed(d.G, "slack") {
+		c = append(c, "slack")
+	}
+	if (store.ResolveSecret(d.G.Discord.WebhookURL) != "" || (store.ResolveSecret(d.G.Discord.BotToken) != "" && d.G.Discord.ChannelID != "")) && store.ChannelAllowed(d.G, "discord") {
+		c = append(c, "discord")
+	}
+	if (store.ResolveSecret(d.G.Teams.WebhookURL) != "" || (store.ResolveSecret(d.G.Teams.AccessToken) != "" && d.G.Teams.TeamID != "" && d.G.Teams.ChannelID != "")) && store.ChannelAllowed(d.G, "teams") {
+		c = append(c, "teams")
+	}
+	if store.ResolveSecret(d.G.Webhook.URL) != "" && store.ChannelAllowed(d.G, "webhook") {
+		c = append(c, "webhook")
 	}
 	return c
 }
@@ -105,14 +117,52 @@ func (d *Dispatcher) Send(ev Event) {
 	if !d.G.NoDesktop && d.DesktopFn != nil && ev.Priority >= 3 {
 		d.DesktopFn(ev.Title, ev.Body)
 	}
-	if d.G.Ntfy.Topic != "" {
+	if d.G.Ntfy.Topic != "" && store.ChannelAllowed(d.G, "ntfy") {
 		if err := d.SendNtfy(ev); err != nil {
 			d.logf("notify: ntfy failed: %v", err)
 		}
 	}
-	if d.G.Telegram.Token != "" && d.G.Telegram.ChatID != 0 {
+	if store.ResolveSecret(d.G.Telegram.Token) != "" && d.G.Telegram.ChatID != 0 && store.ChannelAllowed(d.G, "telegram") {
 		if err := d.SendTelegram(context.Background(), ev); err != nil {
 			d.logf("notify: telegram failed: %v", err)
+		}
+	}
+	if store.ChannelAllowed(d.G, "slack") {
+		if store.ResolveSecret(d.G.Slack.BotToken) != "" && d.G.Slack.ChannelID != "" {
+			if err := d.SendSlackBot(context.Background(), "", ev); err != nil {
+				d.logf("notify: slack bot failed: %v", err)
+			}
+		} else if store.ResolveSecret(d.G.Slack.WebhookURL) != "" {
+			if err := d.SendSlack(ev); err != nil {
+				d.logf("notify: slack failed: %v", err)
+			}
+		}
+	}
+	if store.ChannelAllowed(d.G, "discord") {
+		if store.ResolveSecret(d.G.Discord.BotToken) != "" && d.G.Discord.ChannelID != "" {
+			if err := d.SendDiscordBot(context.Background(), "", ev); err != nil {
+				d.logf("notify: discord bot failed: %v", err)
+			}
+		} else if store.ResolveSecret(d.G.Discord.WebhookURL) != "" {
+			if err := d.SendDiscord(ev); err != nil {
+				d.logf("notify: discord failed: %v", err)
+			}
+		}
+	}
+	if store.ChannelAllowed(d.G, "teams") {
+		if store.ResolveSecret(d.G.Teams.AccessToken) != "" && d.G.Teams.TeamID != "" && d.G.Teams.ChannelID != "" {
+			if err := d.SendTeamsGraph(context.Background(), "", ev); err != nil {
+				d.logf("notify: teams graph failed: %v", err)
+			}
+		} else if store.ResolveSecret(d.G.Teams.WebhookURL) != "" {
+			if err := d.SendTeams(ev); err != nil {
+				d.logf("notify: teams failed: %v", err)
+			}
+		}
+	}
+	if store.ResolveSecret(d.G.Webhook.URL) != "" && store.ChannelAllowed(d.G, "webhook") {
+		if err := d.SendWebhook(ev); err != nil {
+			d.logf("notify: webhook failed: %v", err)
 		}
 	}
 }
@@ -198,7 +248,7 @@ type TG struct {
 }
 
 func NewTG(token string) *TG {
-	return &TG{Token: token, Base: "https://api.telegram.org", HTTP: &http.Client{Timeout: 70 * time.Second}}
+	return &TG{Token: store.ResolveSecret(token), Base: "https://api.telegram.org", HTTP: &http.Client{Timeout: 70 * time.Second}}
 }
 
 type User struct {

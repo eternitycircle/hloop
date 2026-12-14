@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased (0.7.0-dev)
+
+### Added
+- **Unified `hloop setup` command**: configure default harness, model tier, and extra agents globally (`~/.config/harness-loop/defaults.json`) or per-project (`--project`); `hloop init` inherits global defaults.
+- **Multi-channel notifications & corporate policy**: added Slack (`--bot` 1-click App Manifest / Socket Mode or webhook), Discord (`--bot` or webhook), Microsoft Teams (`--sso` Entra ID Device Code Flow or webhook), and HMAC-SHA256 signed generic webhooks, plus `hloop notify off` and corporate channel allowlist/denylist (`hloop notify policy` / `HLOOP_ALLOWED_CHANNELS`).
+- **Immutable-ID RBAC & single-user lock**: `hloop notify role set|list|remove` (`viewer`, `approver`, `admin`) keyed on permanent platform User IDs; locked to the single paired owner by default.
+- **Self-hosted multi-user relay (`hloop relay`)**: lightweight zero-dependency router (`hloop relay serve|connect|status`) with per-user token isolation so small teams or enterprises can share one workspace bot across separate laptops.
+- **TOTP 2FA step-up authentication**: pure-stdlib RFC 6238 TOTP (`hloop notify totp setup|disable|status`, `/unlock <code>`) for high-impact remote commands and inline buttons, with 5-attempt 15-minute brute-force lockout.
+- **Sandbox execution & secret isolation**: `docker` and `bwrap` sandbox wrapping (`hloop config set sandbox.*`), `env:VAR` secret references in `notify.json`, webhook URL scrubbing in error logs, and automatic stripping of `HLOOP_*` secret env vars from agent subprocesses.
+- **Path-scope guardrails & audit logging**: `guard.allowed_paths` / `guard.denied_paths` / `guard.path_scope` and structured `0600` JSONL audit logging (`.loop/audit.jsonl`).
+- **Telegram bot UX**: grouped `/help` with descriptions for every command, plus inline project-switch buttons on `/projects`.
+
+### Changed
+- **Antigravity (`agy`) adapter**: added interactive mode (`-i {prompt}`) and model tiers (`--model`), verified end-to-end on Linux with `agy 1.5.30`.
+- Aligned `go.mod` and CI on Go 1.24.
+- Hardened tar archive extraction (256 MiB per-file cap, `G110`) and tightened adapter/scheduler file permissions (`0600` / `0750`).
+
 ## 0.6.0
 
 ### Added
