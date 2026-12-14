@@ -69,9 +69,9 @@ func cmdNotify(args []string) error {
 		} else {
 			fmt.Println("telegram: off")
 		}
-		printWebhookStatus("slack", g.Slack.WebhookURL)
-		printWebhookStatus("discord", g.Discord.WebhookURL)
-		printWebhookStatus("teams", g.Teams.WebhookURL)
+		printPlatformStatus("slack", g.Slack.Mode, g.Slack.WebhookURL, g.Slack.BotToken, g.Slack.ChannelID)
+		printPlatformStatus("discord", g.Discord.Mode, g.Discord.WebhookURL, g.Discord.BotToken, g.Discord.ChannelID)
+		printPlatformStatus("teams", g.Teams.Mode, g.Teams.WebhookURL, g.Teams.AccessToken, g.Teams.ChannelID)
 		if g.Webhook.URL != "" {
 			signed := "unsigned"
 			if g.Webhook.Secret != "" {
@@ -296,16 +296,28 @@ func setupTelegram(args []string) error {
 	return nil
 }
 
-func printWebhookStatus(name, raw string) {
-	if raw == "" {
-		fmt.Printf("%s: off\n", name)
+func printPlatformStatus(name, mode, webhookURL, botOrAccessToken, channelID string) {
+	if botOrAccessToken != "" {
+		m := mode
+		if m == "" {
+			m = "2-way"
+		}
+		if channelID != "" {
+			fmt.Printf("%s: on (%s bot, channel %s)\n", name, m, channelID)
+		} else {
+			fmt.Printf("%s: on (%s bot)\n", name, m)
+		}
 		return
 	}
-	if strings.HasPrefix(strings.TrimSpace(raw), "env:") {
-		fmt.Printf("%s: on (%s)\n", name, strings.TrimSpace(raw))
+	if webhookURL != "" {
+		if strings.HasPrefix(strings.TrimSpace(webhookURL), "env:") {
+			fmt.Printf("%s: on (1-way webhook, %s)\n", name, strings.TrimSpace(webhookURL))
+			return
+		}
+		fmt.Printf("%s: on (1-way webhook)\n", name)
 		return
 	}
-	fmt.Printf("%s: on\n", name)
+	fmt.Printf("%s: off\n", name)
 }
 
 func setupSimpleWebhook(kind string, args []string) error {
