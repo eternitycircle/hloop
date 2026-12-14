@@ -391,6 +391,61 @@
       "status": "dropped"
     }
   ],
+  "releases": [
+    {
+      "version": "0.7.0",
+      "date": "2026-12-14T20:53:46.331408446Z",
+      "commit": "2071a05e42af368d9c1d50df945bc8cda934526c",
+      "code_head": "bae08347cd5df4059a0b7ecc808a4b7cf6df0cdf",
+      "tasks": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5",
+        "T6",
+        "T7",
+        "T8",
+        "T9",
+        "T10",
+        "T11",
+        "T12",
+        "T13",
+        "T14"
+      ],
+      "notes": "docs/releases/v0.7.0.md",
+      "docs": [
+        "CHANGELOG.md",
+        "README.md",
+        "SECURITY.md",
+        "docs/ADAPTERS.md",
+        "docs/CONFIGURATION.md",
+        "docs/DEVELOPER.md",
+        "docs/GETTING_STARTED.md",
+        "docs/INSTALL.md",
+        "docs/MIGRATING.md",
+        "docs/NOTIFICATIONS.md",
+        "docs/README.md",
+        "docs/SELF_HOSTED_RELAY.md",
+        "docs/TROUBLESHOOTING.md",
+        "docs/reference/11-troubleshooting.md",
+        "docs/reference/13-upgrading.md",
+        "docs/releases/v0.7.0.md"
+      ],
+      "tag": "v0.7.0",
+      "warnings": [
+        "T6 was finished without hloop's verification (marked done by hand, or before gates existed)",
+        "T7 was finished without hloop's verification (marked done by hand, or before gates existed)",
+        "T8 was finished without hloop's verification (marked done by hand, or before gates existed)",
+        "T9 was finished without hloop's verification (marked done by hand, or before gates existed)",
+        "T10 was finished without hloop's verification (marked done by hand, or before gates existed)",
+        "T11 was finished without hloop's verification (marked done by hand, or before gates existed)",
+        "T12 was finished without hloop's verification (marked done by hand, or before gates existed)",
+        "T13 was finished without hloop's verification (marked done by hand, or before gates existed)",
+        "T14 was finished without hloop's verification (marked done by hand, or before gates existed)"
+      ]
+    }
+  ],
   "lessons": [
     {
       "id": "L1",
