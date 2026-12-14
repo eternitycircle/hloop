@@ -248,11 +248,13 @@ func tourSteps() []tourStep {
 		{"More agents, notifications, security, and the schedule", func(t *tour) {
 			t.say("Besides the builder you can add ready-made agents: reviewers run in their own session after each finished task and judge it against its criteria.")
 			t.hl(14, "agent", "catalog")
-			t.say("Notifications & remote control (see docs/NOTIFICATIONS.md):\n" +
-				"  hloop notify setup slack|discord|teams|webhook|telegram|ntfy\n" +
+			t.say("Notifications & remote control (see docs/NOTIFICATIONS.md & docs/SELF_HOSTED_RELAY.md):\n" +
+				"  hloop notify setup slack|discord|teams|webhook|telegram|ntfy  (--bot for Slack/Discord, --sso for Teams)\n" +
 				"  hloop notify off [channel|all]                  remove a previously installed channel\n" +
 				"  hloop notify totp setup|disable|status          enable 2FA (/unlock <code>) for remote commands\n" +
 				"  hloop notify policy allow|disable|clear|show    restrict channels (or set HLOOP_ALLOWED_CHANNELS)\n" +
+				"  hloop notify role set|list|remove               team RBAC (viewer/approver/admin) by immutable user ID\n" +
+				"  hloop relay serve|connect|status                share one workspace bot across multiple laptops\n" +
 				"Security & sandboxing (see docs/CONFIGURATION.md):\n" +
 				"  hloop config set sandbox.mode docker|bwrap      isolate agent execution to the repo worktree\n" +
 				"  hloop config set guard.allowed_paths \"src/\"     restrict which paths agents may edit\n" +

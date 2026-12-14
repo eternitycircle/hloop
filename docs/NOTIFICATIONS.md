@@ -4,17 +4,28 @@
 
 ## Supported Channels
 
-| Channel | Direction | Setup Command | Remove Command |
+| Channel | Modes | Setup Command | Remove Command |
 | :--- | :--- | :--- | :--- |
-| **Slack** | One-way alerts (Incoming Webhook) | `hloop notify setup slack` | `hloop notify off slack` |
-| **Discord** | One-way alerts (Webhook) | `hloop notify setup discord` | `hloop notify off discord` |
-| **Microsoft Teams** | One-way alerts (`MessageCard` Webhook) | `hloop notify setup teams` | `hloop notify off teams` |
-| **Generic Webhook** | One-way JSON POST + optional HMAC-SHA256 | `hloop notify setup webhook` | `hloop notify off webhook` |
+| **Slack** | Webhook or Bot (1-click App Manifest / Socket Mode) | `hloop notify setup slack [--bot]` | `hloop notify off slack` |
+| **Discord** | Webhook or Bot (Gateway) | `hloop notify setup discord [--bot]` | `hloop notify off discord` |
+| **Microsoft Teams** | Webhook or Entra ID SSO (Device Code) | `hloop notify setup teams [--sso]` | `hloop notify off teams` |
+| **Generic Webhook** | JSON POST + optional HMAC-SHA256 | `hloop notify setup webhook` | `hloop notify off webhook` |
 | **Telegram** | Two-way chat & inline buttons | `hloop notify setup telegram` | `hloop notify off telegram` |
 | **ntfy** | One-way push alerts | `hloop notify setup ntfy` | `hloop notify off ntfy` |
 | **Desktop** | Local OS notification | Enabled by default | `hloop notify off desktop` |
 
-Use `hloop notify status` to see active channels, `hloop notify test` to send a test alert, `hloop notify off all` to turn off all channels, `hloop notify totp setup|disable|status` for 2FA, and `hloop notify policy allow|disable|clear|show` for corporate channel restrictions.
+Use `hloop notify status` to see active channels, `hloop notify test` to send a test alert, `hloop notify off all` to turn off all channels, `hloop notify totp setup|disable|status` for 2FA, `hloop notify policy allow|disable|clear|show` for corporate channel restrictions, and `hloop notify role set|list|remove` for team RBAC.
+
+## Single-User Lock & Immutable-ID RBAC
+Slack, Discord, and Teams bots lock to your **immutable platform User ID** (`U...`, Snowflake, or Entra `oid`) by default—never display names or usernames. Other workspace members are denied unless you explicitly grant a role (`viewer`, `approver`, or `admin`):
+
+```bash
+hloop notify role set slack U012AB3CD approver
+hloop notify role list
+hloop notify role remove slack U012AB3CD
+```
+
+For sharing **one** workspace bot across multiple developers' separate laptops, see [Self-Hosted Multi-User Relay](SELF_HOSTED_RELAY.md).
 
 ### Generic Webhook Signing
 When `webhook.secret` is set, `hloop` signs the raw JSON request body with HMAC-SHA256 and sends the hex digest in the `X-Hloop-Signature-256: sha256=<hex>` header.

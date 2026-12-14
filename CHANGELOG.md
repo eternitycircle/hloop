@@ -4,9 +4,11 @@
 
 ### Added
 - **Unified `hloop setup` command**: configure default harness, model tier, and extra agents globally (`~/.config/harness-loop/defaults.json`) or per-project (`--project`); `hloop init` inherits global defaults.
-- **Multi-channel notifications & corporate policy**: added Slack, Discord, Microsoft Teams, and HMAC-SHA256 signed generic webhooks, plus channel allowlist/denylist enforcement (`HLOOP_ALLOWED_CHANNELS` and `policy.allowed_channels` / `disabled_channels`).
-- **TOTP 2FA step-up authentication**: pure-stdlib RFC 6238 TOTP (`/unlock <code>`) for high-impact Telegram bot commands and inline buttons, with 5-attempt 15-minute brute-force lockout.
-- **Sandbox execution & secret isolation**: `docker` and `bwrap` sandbox wrapping (`hloop config set sandbox.*`), `env:VAR` secret references in `notify.json`, and automatic stripping of `HLOOP_*` secret env vars from agent subprocesses.
+- **Multi-channel notifications & corporate policy**: added Slack (`--bot` 1-click App Manifest / Socket Mode or webhook), Discord (`--bot` or webhook), Microsoft Teams (`--sso` Entra ID Device Code Flow or webhook), and HMAC-SHA256 signed generic webhooks, plus `hloop notify off` and corporate channel allowlist/denylist (`hloop notify policy` / `HLOOP_ALLOWED_CHANNELS`).
+- **Immutable-ID RBAC & single-user lock**: `hloop notify role set|list|remove` (`viewer`, `approver`, `admin`) keyed on permanent platform User IDs; locked to the single paired owner by default.
+- **Self-hosted multi-user relay (`hloop relay`)**: lightweight zero-dependency router (`hloop relay serve|connect|status`) with per-user token isolation so small teams or enterprises can share one workspace bot across separate laptops.
+- **TOTP 2FA step-up authentication**: pure-stdlib RFC 6238 TOTP (`hloop notify totp setup|disable|status`, `/unlock <code>`) for high-impact remote commands and inline buttons, with 5-attempt 15-minute brute-force lockout.
+- **Sandbox execution & secret isolation**: `docker` and `bwrap` sandbox wrapping (`hloop config set sandbox.*`), `env:VAR` secret references in `notify.json`, webhook URL scrubbing in error logs, and automatic stripping of `HLOOP_*` secret env vars from agent subprocesses.
 - **Path-scope guardrails & audit logging**: `guard.allowed_paths` / `guard.denied_paths` / `guard.path_scope` and structured `0600` JSONL audit logging (`.loop/audit.jsonl`).
 - **Telegram bot UX**: grouped `/help` with descriptions for every command, plus inline project-switch buttons on `/projects`.
 
