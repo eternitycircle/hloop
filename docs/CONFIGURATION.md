@@ -40,6 +40,7 @@ Isolate AI harness execution so the agent only sees the repository worktree:
 hloop config set sandbox.mode docker        # none | docker | bwrap
 hloop config set sandbox.image hloop-sandbox:latest
 hloop config set sandbox.network none       # none | bridge
+hloop config set sandbox.skip_permissions false  # true | false (allow --dangerously-skip-permissions)
 ```
 
 ### Path-Scope Guardrails

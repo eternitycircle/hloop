@@ -21,7 +21,7 @@ Differences to be aware of:
 
 1. Run `scripts/set-repo.sh <user>/<repo>` (or set `HLOOP_REPO`). Full steps are in [PUBLISHING.md](PUBLISHING.md).
 2. Optionally rename the Go module in `go.mod` and the imports (`hloop/internal/...`).
-3. Tag a release (`git tag v0.6.0 && git push --tags`); `.github/workflows/release.yml` builds and attaches the archives and checksums.
+3. Tag a release (`git tag v0.7.0 && git push --tags`); `.github/workflows/release.yml` builds and attaches the archives and checksums.
 
 ## From hloop 0.3.0 to 0.4.0
 
@@ -43,3 +43,13 @@ hloop spec --project                      # optional: let an agent fill the new 
 ```
 
 `PROGRESS_LOG.md` appears by itself the next time the ledger changes. Specs written by 0.4.0 as `specs/<name>.md` keep working; new ones go in `specs/<name>/spec.md`.
+
+## From hloop 0.6.0 to 0.7.0
+
+No breaking changes or migrations are required. Existing `.loop/` projects load unchanged. To try the new global defaults and security controls:
+
+```sh
+hloop setup                              # optional: save global default harness, tier, and agents
+hloop notify totp setup                  # optional: enable 2FA step-up auth for remote chat commands
+hloop doctor
+```

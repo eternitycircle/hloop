@@ -15,5 +15,8 @@ Start with `hloop doctor`: it checks git, the harness, the configuration, approv
 | phone commands are ignored | listener not running, or a different user/chat | `hloop notify status`, `hloop notify service install`, re-pair with `hloop notify setup telegram` |
 | agents ignore your edits to a prompt | the prompt changed, so the project needs approval | `hloop trust` |
 | `spec check` complains about vague wording | a criterion cannot be verified as written | rewrite it as something observable, with `:: how it is verified` |
+| remote command rejected as "locked" or "TOTP required" | TOTP 2FA is enabled, or 5 failed `/unlock` attempts triggered the 15-minute lockout | send `/unlock <6-digit-code>`, or wait 15 minutes after a lockout; check `hloop notify totp status` |
+| notification channel silently skipped or refused | blocked by `HLOOP_ALLOWED_CHANNELS` or `hloop notify policy` | check `hloop notify policy show` and your environment variables |
+| `sandbox.mode` fails to start the harness | `docker` or `bwrap` missing, image not pulled, or `sandbox.network none` blocks API calls | verify `docker`/`bwrap` works locally, check `sandbox.image`, or set `hloop config set sandbox.network bridge` |
 
-Logs: `.loop/runs/hloop.log` (the loop) and `.loop/runs/<time>-t<turn>-<agent>.log` (each agent session). They are private (readable only by you) and not committed.
+Logs: `.loop/runs/hloop.log` (the loop), `.loop/runs/<time>-t<turn>-<agent>.log` (each agent session), and `.loop/audit.jsonl` (remote commands, 2FA, and trust events). They are private (`0600`) and not committed. See `docs/TROUBLESHOOTING.md` for more symptoms and the FAQ.

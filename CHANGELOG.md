@@ -1,21 +1,36 @@
 # Changelog
 
-## Unreleased (0.7.0-dev)
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.7.0] - 2026-12-14
 
 ### Added
-- **Unified `hloop setup` command**: configure default harness, model tier, and extra agents globally (`~/.config/harness-loop/defaults.json`) or per-project (`--project`); `hloop init` inherits global defaults.
-- **Multi-channel notifications & corporate policy**: added Slack (`--bot` 1-click App Manifest / Socket Mode or webhook), Discord (`--bot` or webhook), Microsoft Teams (`--sso` Entra ID Device Code Flow or webhook), and HMAC-SHA256 signed generic webhooks, plus `hloop notify off` and corporate channel allowlist/denylist (`hloop notify policy` / `HLOOP_ALLOWED_CHANNELS`).
-- **Immutable-ID RBAC & single-user lock**: `hloop notify role set|list|remove` (`viewer`, `approver`, `admin`) keyed on permanent platform User IDs; locked to the single paired owner by default.
-- **Self-hosted multi-user relay (`hloop relay`)**: lightweight zero-dependency router (`hloop relay serve|connect|status`) with per-user token isolation so small teams or enterprises can share one workspace bot across separate laptops.
-- **TOTP 2FA step-up authentication**: pure-stdlib RFC 6238 TOTP (`hloop notify totp setup|disable|status`, `/unlock <code>`) for high-impact remote commands and inline buttons, with 5-attempt 15-minute brute-force lockout.
-- **Sandbox execution & secret isolation**: `docker` and `bwrap` sandbox wrapping (`hloop config set sandbox.*`), `env:VAR` secret references in `notify.json`, webhook URL scrubbing in error logs, and automatic stripping of `HLOOP_*` secret env vars from agent subprocesses.
-- **Path-scope guardrails & audit logging**: `guard.allowed_paths` / `guard.denied_paths` / `guard.path_scope` and structured `0600` JSONL audit logging (`.loop/audit.jsonl`).
-- **Telegram bot UX**: grouped `/help` with descriptions for every command, plus inline project-switch buttons on `/projects`.
+- **Unified `hloop setup` command**: configure default harness, model tier, and extra agents globally (`~/.config/harness-loop/defaults.json`) or per project (`--project`); `hloop init` inherits global defaults automatically.
+- **Multi-channel notifications and two-way remote control**: added Slack (`--bot` 1-click App Manifest / Socket Mode or webhook), Discord (`--bot` or webhook), Microsoft Teams (`--sso` Entra ID Device Code Flow or webhook), and HMAC-SHA256 signed generic webhooks, plus `hloop notify mode <channel> 1-way|2-way`, `hloop notify off [channel|all]`, and corporate channel allowlist/denylist (`hloop notify policy` / `HLOOP_ALLOWED_CHANNELS`).
+- **Immutable-ID RBAC and single-user lock**: `hloop notify role set|list|remove` (`viewer`, `approver`, `admin`) keyed on permanent platform User IDs; bots lock to the single paired owner by default.
+- **Self-hosted multi-user relay (`hloop relay`)**: lightweight zero-dependency router (`hloop relay serve [--users-file]`, `hloop relay connect`, `hloop relay status`) with per-user token isolation so teams can share one workspace bot across separate laptops.
+- **TOTP 2FA step-up authentication**: pure-stdlib RFC 6238 TOTP (`hloop notify totp setup|disable|status`, `/unlock <code>`) with terminal QR code rendering, grouped manual key, 6-digit setup verification, and a 5-attempt 15-minute brute-force lockout for high-impact remote commands and inline buttons.
+- **Sandbox execution wrapping**: `docker` and `bwrap` sandbox modes (`hloop config set sandbox.mode|image|network|skip_permissions`).
+- **Path-scope guardrails and structured audit logging**: `guard.allowed_paths`, `guard.denied_paths`, and `guard.path_scope` (`block`, `notify`, `off`), plus `0600` JSONL audit logging in `.loop/audit.jsonl`.
+- **Telegram bot UX**: grouped platform-neutral `/help` with descriptions for every command, plus inline project-switch buttons on `/projects`.
+- **Inline CLI help summaries**: added subcommand and flag summaries for `setup`, `notify`, `relay`, and `config`.
 
 ### Changed
 - **Antigravity (`agy`) adapter**: added interactive mode (`-i {prompt}`) and model tiers (`--model`), verified end-to-end on Linux with `agy 1.5.30`.
-- Aligned `go.mod` and CI on Go 1.24.
-- Hardened tar archive extraction (256 MiB per-file cap, `G110`) and tightened adapter/scheduler file permissions (`0600` / `0750`).
+- **Go toolchain**: aligned `go.mod` and CI workflows on Go 1.24 (and updated CI macOS runner to `macos-15`).
+- **Live config reload**: `Bot.Listen` live-reloads `notify.json` so TOTP, policy, and role changes take effect without restarting the listener.
+
+### Fixed
+- Display and dispatch two-way Slack/Discord/Teams bot and SSO channels alongside webhooks in `hloop notify status` and `hloop notify test`.
+- Treat drive-relative and rooted archive paths on Windows as outside the export directory during gate archive extraction.
+
+### Security
+- Added `env:VAR` secret indirection for notification, relay, and 2FA credentials in `notify.json`, and automatic stripping of `HLOOP_*` secret environment variables from agent subprocesses.
+- Added per-user Bearer token isolation (`--users-file`) to `hloop relay serve`, webhook URL scrubbing in error logs, and HTTP timeouts on outbound notification requests.
+- Hardened tar archive extraction with a 256 MiB per-file cap (`G110`) and tightened adapter and scheduler file/directory permissions (`0600` / `0750`).
 
 ## 0.6.0
 

@@ -10,6 +10,10 @@ hloop doctor
 
 Use `--refresh-prompts` unless you edited `prompts/builder.md`, `reviewer.md`, `planner.md`, `spec-writer.md` or `interviewer.md` yourself; then compare by hand. The prompts are what teach agents about new features.
 
+## From 0.6.x to 0.7.0
+
+Nothing to migrate; existing `.loop/` projects load unchanged. New: `hloop setup` for global/per-project defaults, Slack/Discord/Teams two-way bots and signed webhooks, `hloop notify totp`, `hloop notify policy`, `hloop notify role`, `hloop relay`, `sandbox.*` wrapping, `guard.allowed_paths`/`denied_paths`, and `.loop/audit.jsonl`.
+
 ## From 0.5.x to 0.6.0
 
 Nothing to migrate. New: `hloop release` (see `hloop docs releases`). `init --upgrade --refresh-prompts` also refreshes the technical writer's prompt once it exists.

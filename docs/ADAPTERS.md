@@ -28,7 +28,7 @@ hloop ships with adapters for the popular harnesses. If yours is not listed, or 
 | `devin` | `devin` | argument | documented | The local Devin terminal CLI. If `--permission-mode dangerous` is rejected, try `bypass`. The cloud Devin web agent has no command line; see [Wrapper scripts](#wrapper-scripts). |
 | `muse` | `muse` | argument | documented | Linux and macOS only (use WSL2 on Windows). `--yolo` also turns off Muse's own OS sandbox. |
 | `openclaw` | `openclaw` | argument | documented, experimental | OpenClaw is a general assistant rather than a coding-first harness, and `agent exec` only exists in newer releases. Read its note: `hloop adapter show openclaw`. |
-| `agy` | `agy` | argument | documented | Flags come from the original `run_antigravity.sh`. |
+| `agy` | `agy` | argument | **verified** | Verified end-to-end on Linux with `agy 1.5.30`. Supports non-interactive (`-p`), continue (`-c`), interactive (`-i`), and model tiers (`--model`). |
 
 **What the status words mean**
 
@@ -139,6 +139,11 @@ Lookup order: the project's `.loop/adapters/`, then your user folder, then the b
   "check": ["--version"],
   "prompt_via": "arg",
   "env": {"MYTOOL_NO_UPDATE": "1"},
+  "tiers": {
+    "fast": ["--model", "fast-model"],
+    "standard": ["--model", "standard-model"],
+    "critical": ["--model", "critical-model"]
+  },
   "rate_limit_patterns": ["out of credits"],
   "skips_permissions": true,
   "os": ["linux", "darwin"],
@@ -160,6 +165,7 @@ Lookup order: the project's `.loop/adapters/`, then your user folder, then the b
 | `check` | no | Arguments that print a version, for `hloop doctor` and `hloop adapter check`. |
 | `prompt_via` | no | `arg` (default) or `stdin`. See below. |
 | `env` | no | Extra environment variables for every run. |
+| `tiers` | no | Maps model tier names (`fast`, `standard`, `critical`) to extra CLI arguments (for example `{"fast": ["--model", "haiku"]}`). |
 | `rate_limit_patterns` | no | Extra text that means "usage limit reached". A run counts as rate-limited only when it exits non-zero **and** its last output contains one of these or a built-in pattern. The loop then waits and retries instead of failing. |
 | `skips_permissions` | no | `true` if the unattended mode disables approval prompts. Triggers a warning in `hloop doctor`. |
 | `os` | no | Operating systems it supports. hloop warns on others. |

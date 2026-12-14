@@ -1,6 +1,6 @@
 # Notifications & Remote Control
 
-`hloop` can push project events (blockers, completions, rate limits, errors, reviews, digests, and guardrail alerts) to multiple channels, and supports two-way remote control via Telegram.
+`hloop` can push project events (blockers, completions, rate limits, errors, reviews, digests, and guardrail alerts) to multiple channels, and supports two-way remote control via **Slack**, **Discord**, **Microsoft Teams**, and **Telegram**.
 
 ## Supported Channels
 
@@ -14,7 +14,7 @@
 | **ntfy** | One-way push alerts | `hloop notify setup ntfy` | `hloop notify off ntfy` |
 | **Desktop** | Local OS notification | Enabled by default | `hloop notify off desktop` |
 
-Use `hloop notify status` to see active channels, `hloop notify test` to send a test alert, `hloop notify off all` to turn off all channels, `hloop notify totp setup|disable|status` for 2FA, `hloop notify policy allow|disable|clear|show` for corporate channel restrictions, and `hloop notify role set|list|remove` for team RBAC.
+Use `hloop notify mode slack|discord|teams 1-way|2-way` to switch between 1-way alerts and 2-way chat control. Use `hloop notify status` to see active channels, `hloop notify test` to send a test alert, `hloop notify listen` to run all configured 2-way listeners, `hloop notify off all` to turn off all channels, `hloop notify totp setup|disable|status` for 2FA, `hloop notify policy allow|disable|clear|show` for corporate channel restrictions, and `hloop notify role set|list|remove` for team RBAC.
 
 ## Single-User Lock & Immutable-ID RBAC
 Slack, Discord, and Teams bots lock to your **immutable platform User ID** (`U...`, Snowflake, or Entra `oid`) by default—never display names or usernames. Other workspace members are denied unless you explicitly grant a role (`viewer`, `approver`, or `admin`):
@@ -45,16 +45,31 @@ Any secret field in `~/.config/harness-loop/notify.json` (`telegram.token`, `sla
 ## Corporate Channel Policy
 Organizations can restrict which notification channels are permitted:
 * **Environment lockdown (highest priority)**: set `HLOOP_ALLOWED_CHANNELS=slack,teams` (comma-separated). Any channel not in this list is blocked regardless of local config.
-* **Config policy**: set `policy.allowed_channels` or `policy.disabled_channels` (e.g. `["telegram", "ntfy"]`) in `notify.json`.
+* **Config policy (CLI or `notify.json`)**:
+  ```bash
+  hloop notify policy allow slack,teams
+  hloop notify policy disable telegram,ntfy
+  hloop notify policy show
+  hloop notify policy clear
+  ```
 
-## Telegram Two-Way Control & TOTP 2FA
-Run `hloop notify setup telegram` to pair your private chat with a one-time code, and `hloop notify service install` to keep the listener running.
+## Two-Way Remote Control & TOTP 2FA
+Run `hloop notify setup telegram` (or `slack --bot`, `discord --bot`, `teams --sso`) to connect two-way chat, and `hloop notify service install` to keep the listener running.
 
-Send `/help` in Telegram for the full grouped command list, or `/projects` to switch projects via inline buttons.
+Send `/help` in chat for the full grouped command list, or `/projects` to switch projects (with inline buttons on Telegram).
 
 ### Optional 2FA Step-Up Authentication (RFC 6238 TOTP)
+Enable TOTP 2FA with:
+
+```bash
+hloop notify totp setup --window 15     # renders a terminal QR code + manual key and verifies a 6-digit code
+hloop notify totp status
+hloop notify totp disable
+```
+
 When `totp.enabled` is `true` in `notify.json`:
 * Read-only commands (`/status`, `/tasks`, `/show`, `/blockers`, `/decisions`, `/ideas`, `/lessons`, `/projects`, `/use`, `/help`) remain immediately accessible.
 * High-impact commands and buttons (`/run`, `/pause`, `/resume`, `/review`, `/approve`, `/discard`, `/decide`, `/add`, `/answer`) require `/unlock <6-digit-code>` first (default 15-minute unlock window).
 * **Brute-force protection**: 5 consecutive failed `/unlock` attempts lock `/unlock` for 15 minutes.
+* **Live reload**: `hloop notify listen` live-reloads `notify.json`, so TOTP, policy, and role updates apply without restarting the listener.
 * All remote commands and unlock attempts are recorded in `.loop/audit.jsonl`.

@@ -11,13 +11,13 @@
   },
   "agents": {
     "builder": {
-      "adapter": "agy",
+      "adapter": "claude-code",
       "role": "builder",
-      "tier": "standard",
       "prompt": "prompts/builder.md",
       "mode": "write",
       "trigger": "every_turn",
-      "session": "fresh"
+      "session": "fresh",
+      "tier": "critical"
     }
   },
   "pipeline": [
@@ -37,6 +37,7 @@
   "remote_tasks": "approve",
   "auto_resume": true,
   "commit_ledger": true,
+  "sandbox": {},
   "gates": [
     {
       "name": "vet",

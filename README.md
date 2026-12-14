@@ -47,31 +47,36 @@ New to `hloop`? Run `hloop tour` for a guided walkthrough on a throwaway project
 
 ## Documentation
 
+See [docs/README.md](docs/README.md) for the full documentation index.
+
 | Guide | What it covers |
 | :--- | :--- |
-| [Getting Started & Reference](docs/reference/01-overview.md) | Full 13-part reference (also built into the binary via `hloop docs`) |
+| [Getting Started](docs/GETTING_STARTED.md) | Step-by-step tutorial from install to your first verified loop |
+| [Reference](docs/reference/01-overview.md) | Full 13-part reference (also built into the binary via `hloop docs`) |
 | [Configuration & Setup](docs/CONFIGURATION.md) | `hloop setup`, `hloop config`, sandbox isolation (`docker`/`bwrap`), path-scope guardrails, and audit logs |
 | [Harness Adapters](docs/ADAPTERS.md) | Supported harnesses (`agy`, Claude Code, Codex, etc.), model tiers, and adding custom CLIs |
 | [Notifications & Remote Control](docs/NOTIFICATIONS.md) | Slack, Discord, Microsoft Teams, signed webhooks, Telegram two-way bot, TOTP 2FA, RBAC, and corporate channel policy |
 | [Self-Hosted Multi-User Relay](docs/SELF_HOSTED_RELAY.md) | Run one shared workspace bot (`hloop relay`) for 2–3 developers or an entire organization |
+| [Troubleshooting & FAQ](docs/TROUBLESHOOTING.md) | Common errors, causes, fixes, and frequently asked questions |
 | [Security Model](SECURITY.md) | Threat model, trust fingerprinting, secret scrubbing, and hardening checklist |
 | [Installing](docs/INSTALL.md) | Release archives, checksums, and building from source |
 | [Migrating](docs/MIGRATING.md) | Upgrading from `antigravity-harness` or `harness-runner` |
+| [Developer Guide](docs/DEVELOPER.md) | Architecture, repository layout, building, testing, and releasing |
 | [Publishing](docs/PUBLISHING.md) | Release workflow and tagging |
 
 ---
 
 ## Release Notes
 
-* **[v0.7.0](docs/releases/v0.7.0.md)** — `agy` adapter verified, `hloop setup`, Slack/Discord/Teams/signed webhooks, corporate channel policy, TOTP 2FA with brute-force lockout, sandbox mode, path-scope guardrails, and JSONL audit logging.
-* **[Full Changelog](CHANGELOG.md)** — Complete release history from `0.3.0` through `0.7.0-dev`.
+* **[v0.7.0](docs/releases/v0.7.0.md)** — First formal release: `agy` and Claude Code verified, `hloop setup`, Slack/Discord/Teams/signed webhooks, self-hosted relay, corporate channel policy, TOTP 2FA with brute-force lockout, sandbox mode, path-scope guardrails, and JSONL audit logging.
+* **[Full Changelog](CHANGELOG.md)** — Complete release history from `0.4.0` through `0.7.0`.
 
 ---
 
 ## Verification Status
 
 * **Verified harnesses**: **Antigravity (`agy` 1.5.30)** and **Claude Code** verified end-to-end on Linux.
-* **Tests**: 133+ unit and end-to-end tests passing across all 8 Go packages (`go test ./...`, `go vet ./...`, zero third-party dependencies).
+* **Tests**: 143 top-level unit and end-to-end tests passing across all 8 Go packages (`go test ./...`, `go vet ./...`, zero third-party dependencies).
 * **Static analysis**: `govulncheck` (0 third-party vulnerabilities) and `gosec` triaged and hardened.
 * **Not yet verified on real hardware/accounts**: Cursor, Devin, Muse, OpenClaw adapters; macOS and Windows runtime execution (cross-compiled and vetted).
 

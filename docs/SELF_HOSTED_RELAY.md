@@ -43,7 +43,11 @@ hloop relay status
 
 ## Enterprise Deployment Notes
 * **TLS & Network**: Terminate TLS at your corporate ingress/reverse proxy; bind `hloop relay serve` to `127.0.0.1:8787` or a private pod interface.
-* **Per-User Token Isolation**: `RelayServer` supports per-user Bearer tokens (`UserTokens`) so each developer's token can only poll/reply for their own immutable `user_id` and can never impersonate a teammate. Clients also verify `req.UserID == c.UserID` locally.
+* **Per-User Token Isolation**: Pass `--users-file users.json` (a `0600` JSON file mapping immutable `user_id` to per-user Bearer token) to `hloop relay serve`:
+  ```bash
+  hloop relay serve --listen 127.0.0.1:8787 --token env:HLOOP_RELAY_TOKEN --users-file /etc/hloop/users.json
+  ```
+  Each developer's token can only poll and reply for their own immutable `user_id` and can never impersonate a teammate. Clients also verify `req.UserID == c.UserID` locally.
 * **Immutable Identity**: Always key `--user` on the platform's immutable ID (`slack:U...`, `discord:<snowflake>`, `teams:<entra-oid>`), never display names or usernames.
 * **RBAC (for shared build boxes)**: If multiple engineers share a single `hloop` instance instead of separate laptops, use:
   ```bash

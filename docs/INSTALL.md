@@ -1,66 +1,117 @@
 # Installing hloop
 
-## 1. From the zip you were given (works today, no GitHub needed)
+## Requirements
 
-The zip contains prebuilt binaries in `dist/`. Pick the archive for your machine.
+- **Operating system**: Linux (`amd64`, `arm64`), macOS (`amd64`, `arm64`), or Windows (`amd64`, `arm64`). Runtime execution is verified end-to-end on Linux; macOS and Windows binaries are cross-compiled and vetted.
+- **Git**: Required for project tracking, verification gates (`--where export`), and guardrail detectors.
+- **Coding harness**: At least one supported CLI harness installed and signed in (for example `agy` or `claude`). See [ADAPTERS.md](ADAPTERS.md).
+- **Go 1.24+** (only if building from source; prebuilt binaries have no runtime dependencies).
 
-**Linux / macOS**
+## 1. One-line installer (recommended)
 
-```sh
-unzip hloop-0.6.0.zip -d hloop-src && cd hloop-src
-tar -xzf dist/hloop_0.6.0_linux_amd64.tar.gz        # macOS Apple Silicon: darwin_arm64, Intel: darwin_amd64, ARM Linux: linux_arm64
-mkdir -p ~/.local/bin
-install -m 0755 hloop_0.6.0_linux_amd64/hloop ~/.local/bin/hloop
-export PATH="$HOME/.local/bin:$PATH"                 # add this line to ~/.profile (or ~/.zshrc) to keep it
-hloop version
-```
+The install scripts download the release archive for your platform from GitHub Releases, verify its SHA-256 checksum against `checksums.txt`, and install the binary.
 
-On macOS, a binary that came out of a browser-downloaded zip is quarantined as unsigned. If it's refused, run `xattr -d com.apple.quarantine ~/.local/bin/hloop`.
-
-**Windows (PowerShell)**
-
-```powershell
-Expand-Archive hloop-0.6.0.zip hloop-src; cd hloop-src
-Expand-Archive dist\hloop_0.6.0_windows_amd64.zip .      # windows_arm64 on ARM
-New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Programs\hloop" | Out-Null
-Copy-Item hloop_0.6.0_windows_amd64\hloop.exe "$env:LOCALAPPDATA\Programs\hloop\"
-[Environment]::SetEnvironmentVariable("Path", "$([Environment]::GetEnvironmentVariable('Path','User'));$env:LOCALAPPDATA\Programs\hloop", "User")
-# open a new terminal, then:
-hloop version
-```
-
-SmartScreen may warn that the app is unrecognized; choose "More info" then "Run anyway".
-
-## 2. Build from source
-
-Needs Go 1.22 or newer.
-
-```sh
-go build -o hloop ./cmd/hloop        # Windows: go build -o hloop.exe ./cmd/hloop
-```
-
-Put the result anywhere on your PATH. `scripts/build-all.sh 0.6.0` builds all six platform archives into `dist/`.
-
-## 3. The one-line install (after the repo is published)
-
-Run `scripts/set-repo.sh <github-user>/<repo>` once, commit, and publish a release (see [PUBLISHING.md](PUBLISHING.md)). Then anyone can install with:
+**Linux / macOS:**
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/eternitycircle/hloop/main/scripts/install.sh | sh
 ```
 
+Installs to `~/.local/bin/hloop` (override with `HLOOP_BIN_DIR=/path`).
+
+**Windows (PowerShell):**
+
 ```powershell
 irm https://raw.githubusercontent.com/eternitycircle/hloop/main/scripts/install.ps1 | iex
 ```
 
-The scripts download the right archive from the latest GitHub Release, verify its checksum, and install to `~/.local/bin` (Linux/macOS) or `%LOCALAPPDATA%\Programs\hloop` (Windows, added to PATH). Pin a version with `HLOOP_VERSION=v0.6.0`. The repo must be public for these URLs to work without a login.
+Installs to `%LOCALAPPDATA%\Programs\hloop\hloop.exe` and adds it to your user `PATH` (open a new terminal afterwards).
 
-To install a specific version or a pre-release from a branch before merging:
+**Pin a specific version:**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/eternitycircle/hloop/<branch>/scripts/install.sh | HLOOP_VERSION=v0.6.0-rc1 sh
+curl -fsSL https://raw.githubusercontent.com/eternitycircle/hloop/main/scripts/install.sh | HLOOP_VERSION=v0.7.0 sh
 ```
 
-## Updating and uninstalling
+```powershell
+$env:HLOOP_VERSION="v0.7.0"; irm https://raw.githubusercontent.com/eternitycircle/hloop/main/scripts/install.ps1 | iex
+```
 
-Update: rerun the installer. Uninstall: delete the `hloop` binary; remove `.loop/` from projects if you want; run `hloop schedule remove` in each project and `hloop notify service remove` first if you installed those.
+## 2. From a release archive (offline / manual)
+
+Download the archive for your platform (`hloop_0.7.0_<os>_<arch>.tar.gz` or `.zip`) and `checksums.txt`, verify the checksum, and place the binary on your `PATH`.
+
+**Linux / macOS:**
+
+```sh
+sha256sum -c --ignore-missing checksums.txt
+tar -xzf hloop_0.7.0_linux_amd64.tar.gz        # darwin_arm64 (Apple Silicon), darwin_amd64, linux_arm64
+mkdir -p ~/.local/bin
+install -m 0755 hloop_0.7.0_linux_amd64/hloop ~/.local/bin/hloop
+export PATH="$HOME/.local/bin:$PATH"           # add to ~/.profile or ~/.zshrc to keep it
+```
+
+On macOS, a binary from a browser-downloaded archive may be quarantined as unsigned. If macOS refuses to run it, remove the quarantine attribute:
+
+```sh
+xattr -d com.apple.quarantine ~/.local/bin/hloop
+```
+
+**Windows (PowerShell):**
+
+```powershell
+Expand-Archive hloop_0.7.0_windows_amd64.zip .      # windows_arm64 on ARM
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Programs\hloop" | Out-Null
+Copy-Item hloop_0.7.0_windows_amd64\hloop.exe "$env:LOCALAPPDATA\Programs\hloop\"
+[Environment]::SetEnvironmentVariable("Path", "$([Environment]::GetEnvironmentVariable('Path','User'));$env:LOCALAPPDATA\Programs\hloop", "User")
+```
+
+Windows SmartScreen may warn that the binary is unrecognized; choose **More info**, then **Run anyway**.
+
+## 3. Build from source
+
+Requires Go 1.24 or newer (zero third-party dependencies):
+
+```sh
+git clone https://github.com/eternitycircle/hloop.git
+cd hloop
+go build -o ~/.local/bin/hloop ./cmd/hloop        # Windows: go build -o hloop.exe ./cmd/hloop
+```
+
+To build all six platform archives and `checksums.txt` into `dist/`:
+
+```sh
+scripts/build-all.sh 0.7.0
+```
+
+## Verify the install
+
+```sh
+hloop version
+hloop adapter list
+```
+
+`hloop version` prints the installed version, and `hloop adapter list` shows which harnesses are detected on your machine. Next, see [GETTING_STARTED.md](GETTING_STARTED.md).
+
+## Upgrading
+
+Rerun the one-line installer (or replace the binary with the newer release archive). Then, inside each existing project:
+
+```sh
+hloop init --upgrade                    # adds any missing .loop/ files; never overwrites
+hloop init --upgrade --refresh-prompts  # also updates built-in role prompts (.bak kept)
+hloop doctor
+```
+
+## Uninstalling
+
+1. In each project where you installed a schedule, remove it:
+   ```sh
+   hloop schedule remove
+   ```
+2. If you installed the background chat listener service, remove it:
+   ```sh
+   hloop notify service remove
+   ```
+3. Delete the `hloop` binary (`~/.local/bin/hloop` or `%LOCALAPPDATA%\Programs\hloop\hloop.exe`).
+4. Optionally remove user-level settings (`~/.config/harness-loop` on Linux/macOS or `%AppData%\harness-loop` on Windows, or `$HLOOP_HOME`) and `.loop/` folders from individual repositories.
