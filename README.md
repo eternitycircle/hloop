@@ -63,7 +63,7 @@ New to `hloop`? Run `hloop tour` for a guided walkthrough on a throwaway project
 
 ## Release Notes
 
-* **[v0.7.0 (Unreleased / `feat/agy-and-hygiene`)](docs/releases/v0.7.0-unreleased.md)** — `agy` adapter verified, `hloop setup`, Slack/Discord/Teams/signed webhooks, corporate channel policy, TOTP 2FA with brute-force lockout, sandbox mode, path-scope guardrails, and JSONL audit logging.
+* **[v0.7.0](docs/releases/v0.7.0.md)** — `agy` adapter verified, `hloop setup`, Slack/Discord/Teams/signed webhooks, corporate channel policy, TOTP 2FA with brute-force lockout, sandbox mode, path-scope guardrails, and JSONL audit logging.
 * **[Full Changelog](CHANGELOG.md)** — Complete release history from `0.3.0` through `0.7.0-dev`.
 
 ---

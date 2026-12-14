@@ -6,6 +6,7 @@ ledger.lock
 inbox.lock
 inbox.jsonl
 inbox.archive.jsonl
+audit.jsonl
 runs/
 *.tmp
 .tmp-*

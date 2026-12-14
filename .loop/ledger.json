@@ -382,6 +382,13 @@
       "source": "agent:adopter",
       "added": "2026-10-15T14:19:21.62869081Z",
       "status": "open"
+    },
+    {
+      "id": "I5",
+      "text": "this is a test to see if it authenticates",
+      "source": "phone",
+      "added": "2026-12-14T17:57:52.678034925Z",
+      "status": "dropped"
     }
   ],
   "lessons": [
@@ -411,6 +418,6 @@
   "next_blocker": 0,
   "next_decision": 3,
   "next_review": 0,
-  "next_idea": 4,
+  "next_idea": 5,
   "next_lesson": 3
 }
