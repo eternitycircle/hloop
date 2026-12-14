@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased (0.7.0-dev)
+
+### Added
+- **Unified `hloop setup` command**: configure default harness, model tier, and extra agents globally (`~/.config/harness-loop/defaults.json`) or per-project (`--project`); `hloop init` inherits global defaults.
+- **Multi-channel notifications & corporate policy**: added Slack, Discord, Microsoft Teams, and HMAC-SHA256 signed generic webhooks, plus channel allowlist/denylist enforcement (`HLOOP_ALLOWED_CHANNELS` and `policy.allowed_channels` / `disabled_channels`).
+- **TOTP 2FA step-up authentication**: pure-stdlib RFC 6238 TOTP (`/unlock <code>`) for high-impact Telegram bot commands and inline buttons, with 5-attempt 15-minute brute-force lockout.
+- **Sandbox execution & secret isolation**: `docker` and `bwrap` sandbox wrapping (`hloop config set sandbox.*`), `env:VAR` secret references in `notify.json`, and automatic stripping of `HLOOP_*` secret env vars from agent subprocesses.
+- **Path-scope guardrails & audit logging**: `guard.allowed_paths` / `guard.denied_paths` / `guard.path_scope` and structured `0600` JSONL audit logging (`.loop/audit.jsonl`).
+- **Telegram bot UX**: grouped `/help` with descriptions for every command, plus inline project-switch buttons on `/projects`.
+
+### Changed
+- **Antigravity (`agy`) adapter**: added interactive mode (`-i {prompt}`) and model tiers (`--model`), verified end-to-end on Linux with `agy 1.5.30`.
+- Aligned `go.mod` and CI on Go 1.24.
+- Hardened tar archive extraction (256 MiB per-file cap, `G110`) and tightened adapter/scheduler file permissions (`0600` / `0750`).
+
 ## 0.6.0
 
 ### Added
