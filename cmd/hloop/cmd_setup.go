@@ -66,12 +66,20 @@ func cmdSetup(args []string) error {
 		return nil
 	}
 
-	_ = sandboxMode
-	_ = skipPerms
+	sandboxSet := false
+	skipPermsSet := false
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "sandbox":
+			sandboxSet = true
+		case "skip-permissions":
+			skipPermsSet = true
+		}
+	})
+	nonInteractive := *adapterName != "" || *tier != "" || *agents != "" || sandboxSet || skipPermsSet
 
-	nonInteractive := *adapterName != "" || *tier != "" || *agents != ""
-
-	var curAdapter, curTier string
+	var curAdapter, curTier, curSandbox string
+	var curSkipPerms bool
 	var curAgents []string
 	var proj store.Project
 	var projCfg store.Config
@@ -90,6 +98,8 @@ func cmdSetup(args []string) error {
 			curAdapter = b.Adapter
 			curTier = b.Tier
 		}
+		curSandbox = projCfg.Sandbox.Mode
+		curSkipPerms = projCfg.Sandbox.SkipPermissions
 		for _, name := range projCfg.Pipeline {
 			if name != "builder" {
 				curAgents = append(curAgents, name)
@@ -103,6 +113,8 @@ func cmdSetup(args []string) error {
 		curAdapter = ud.Adapter
 		curTier = ud.Tier
 		curAgents = ud.Agents
+		curSandbox = ud.SandboxMode
+		curSkipPerms = ud.SkipPermissions
 	}
 
 	if curAdapter == "" {
@@ -112,6 +124,8 @@ func cmdSetup(args []string) error {
 	newAdapter := curAdapter
 	newTier := curTier
 	newAgents := slices.Clone(curAgents)
+	newSandbox := curSandbox
+	newSkipPerms := curSkipPerms
 
 	if nonInteractive {
 		if *adapterName != "" {
@@ -127,6 +141,12 @@ func cmdSetup(args []string) error {
 		}
 		if *agents != "" {
 			newAgents = parseExtraAgents(*agents)
+		}
+		if sandboxSet {
+			newSandbox = strings.ToLower(strings.TrimSpace(*sandboxMode))
+		}
+		if skipPermsSet {
+			newSkipPerms = *skipPerms
 		}
 	} else {
 		in := bufio.NewReader(os.Stdin)
@@ -145,14 +165,34 @@ func cmdSetup(args []string) error {
 		}
 		rawAgents := promptDefault(in, "Default extra agents (e.g. reviewer, or none)", curExtra)
 		newAgents = parseExtraAgents(rawAgents)
+		defSandbox := curSandbox
+		if defSandbox == "" {
+			if _, err := exec.LookPath("docker"); err == nil {
+				defSandbox = "docker"
+			} else if _, err := exec.LookPath("bwrap"); err == nil {
+				defSandbox = "bwrap"
+			} else {
+				defSandbox = "none"
+			}
+		}
+		newSandbox = strings.ToLower(strings.TrimSpace(promptDefault(in, "Default sandbox mode (docker / bwrap / none)", defSandbox)))
+		defSkip := "no"
+		if curSkipPerms {
+			defSkip = "yes"
+		}
+		rawSkip := strings.ToLower(strings.TrimSpace(promptDefault(in, "Allow --dangerously-skip-permissions? (yes / no)", defSkip)))
+		newSkipPerms = rawSkip == "yes" || rawSkip == "y" || rawSkip == "true"
 	}
 
-	// Validate adapter and tier.
+	// Validate adapter, tier, and sandbox mode.
 	if _, err := adapter.Load(newAdapter, ""); err != nil {
 		return fmt.Errorf("unknown adapter %q: %w", newAdapter, err)
 	}
 	if newTier != "" && newTier != "fast" && newTier != "standard" && newTier != "critical" {
 		return fmt.Errorf("invalid tier %q (use fast, standard, critical, or none)", newTier)
+	}
+	if newSandbox != "" && newSandbox != "none" && newSandbox != "docker" && newSandbox != "bwrap" {
+		return fmt.Errorf("invalid sandbox mode %q (use docker, bwrap, or none)", newSandbox)
 	}
 
 	if *projectOnly {
@@ -161,6 +201,8 @@ func cmdSetup(args []string) error {
 		b.Adapter = newAdapter
 		b.Tier = newTier
 		projCfg.Agents["builder"] = b
+		projCfg.Sandbox.Mode = newSandbox
+		projCfg.Sandbox.SkipPermissions = newSkipPerms
 		for _, extra := range newAgents {
 			if extra == "reviewer" {
 				if _, ok := projCfg.Agents["reviewer"]; !ok {
@@ -185,19 +227,21 @@ func cmdSetup(args []string) error {
 				return err
 			}
 		}
-		fmt.Printf("Updated %s (adapter: %s, tier: %s)\n", proj.Path("config.json"), newAdapter, orString(newTier, "default"))
+		fmt.Printf("Updated %s (adapter: %s, tier: %s, sandbox: %s)\n", proj.Path("config.json"), newAdapter, orString(newTier, "default"), orString(newSandbox, "none"))
 		return nil
 	}
 
 	ud := store.UserDefaults{
-		Adapter: newAdapter,
-		Tier:    newTier,
-		Agents:  newAgents,
+		Adapter:         newAdapter,
+		Tier:            newTier,
+		Agents:          newAgents,
+		SandboxMode:     newSandbox,
+		SkipPermissions: newSkipPerms,
 	}
 	if err := store.SaveUserDefaults(ud); err != nil {
 		return err
 	}
-	fmt.Printf("Saved global defaults to %s/defaults.json (adapter: %s, tier: %s", store.ConfigHome(), newAdapter, orString(newTier, "default"))
+	fmt.Printf("Saved global defaults to %s/defaults.json (adapter: %s, tier: %s, sandbox: %s", store.ConfigHome(), newAdapter, orString(newTier, "default"), orString(newSandbox, "none"))
 	if len(newAgents) > 0 {
 		fmt.Printf(", extra agents: %s", strings.Join(newAgents, ", "))
 	}

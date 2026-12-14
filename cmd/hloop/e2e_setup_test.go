@@ -14,7 +14,10 @@ func runHloopSetupTest(t *testing.T, dir, home string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command(binPath, args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "HLOOP_HOME="+home, "XDG_CONFIG_HOME="+home)
+	cmd.Env = append(os.Environ(),
+		"HLOOP_HOME="+home, "XDG_CONFIG_HOME="+home,
+		"HLOOP_AGENT=", "HLOOP_PROJECT=", "HLOOP_ROLE=",
+	)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("hloop %v failed: %v\n%s", args, err, string(out))
