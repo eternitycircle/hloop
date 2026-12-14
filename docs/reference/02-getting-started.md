@@ -16,13 +16,12 @@ Windows: unzip `hloop_<version>_windows_amd64.zip` and put `hloop.exe` on your P
 
 You also need `git` and at least one harness, signed in (for example run `claude` once).
 
-## 2. Learn it safely (optional)
+## 2. Configure defaults & learn it safely (optional)
 
 ```sh
-hloop tour
+hloop setup                  # set default harness, model tier, and extra agents globally (or --project)
+hloop tour                   # walkthrough on a throwaway demo project (starts no AI, costs nothing)
 ```
-
-A walkthrough on a throwaway demo project. It starts no AI and costs nothing.
 
 ## 3. Set up a project
 
@@ -72,9 +71,9 @@ hloop schedule install       # runs every 8 hours from now on
 ## 7. Stay in touch
 
 ```sh
-hloop notify setup telegram  # two-way: alerts, answer blockers, add tasks
-hloop notify setup ntfy      # one-way alerts only
-hloop status                 # anytime
+hloop notify setup slack --bot    # or discord --bot, teams --sso, telegram (2-way control)
+hloop notify setup ntfy           # or slack, discord, teams, webhook (1-way alerts)
+hloop status                      # anytime
 ```
 
-Read `SECURITY.md` (or `hloop docs safety`) before leaving a loop unattended: harnesses run with their own approval prompts disabled.
+See `hloop docs phone` for full notification, 2FA, RBAC, and relay details. Read `SECURITY.md` (or `hloop docs safety`) before leaving a loop unattended: harnesses run with their own approval prompts disabled.
