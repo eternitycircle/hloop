@@ -259,9 +259,10 @@ type Guards struct {
 
 // SandboxCfg isolates harness execution so the agent only sees the repo worktree.
 type SandboxCfg struct {
-	Mode    string `json:"mode,omitempty"`    // "" or "none" | "docker" | "bwrap"
-	Image   string `json:"image,omitempty"`   // container image for docker mode
-	Network string `json:"network,omitempty"` // "none" | "bridge" (default "")
+	Mode            string `json:"mode,omitempty"`             // "" or "none" | "docker" | "bwrap"
+	Image           string `json:"image,omitempty"`            // container image for docker mode
+	Network         string `json:"network,omitempty"`          // "none" | "bridge" (default "")
+	SkipPermissions bool   `json:"skip_permissions,omitempty"` // allow harness --dangerously-skip-permissions
 }
 
 func validGuardAction(s string) bool { return s == GuardBlock || s == GuardNotify || s == GuardOff }
@@ -306,9 +307,11 @@ func DefaultLimits() Limits {
 // UserDefaults holds global user-level defaults configured via `hloop setup`
 // and stored in <ConfigHome>/defaults.json.
 type UserDefaults struct {
-	Adapter string   `json:"adapter,omitempty"`
-	Tier    string   `json:"tier,omitempty"`   // fast | standard | critical
-	Agents  []string `json:"agents,omitempty"` // optional extra agents (e.g. "reviewer")
+	Adapter         string   `json:"adapter,omitempty"`
+	Tier            string   `json:"tier,omitempty"`             // fast | standard | critical
+	Agents          []string `json:"agents,omitempty"`           // optional extra agents (e.g. "reviewer")
+	SandboxMode     string   `json:"sandbox_mode,omitempty"`     // docker | bwrap | none
+	SkipPermissions bool     `json:"skip_permissions,omitempty"` // allow --dangerously-skip-permissions
 }
 
 // LoadUserDefaults reads <ConfigHome>/defaults.json. A missing file returns
@@ -386,6 +389,10 @@ func DefaultConfig(name, adapter string) Config {
 		RemoteTasks:  "approve",
 		AutoResume:   true,
 		CommitLedger: true,
+		Sandbox: SandboxCfg{
+			Mode:            ud.SandboxMode,
+			SkipPermissions: ud.SkipPermissions,
+		},
 	}
 }
 
@@ -700,21 +707,24 @@ type TelegramCfg struct {
 }
 
 type SlackCfg struct {
+	Mode        string `json:"mode,omitempty"`          // "1-way" | "2-way"
 	WebhookURL  string `json:"webhook_url,omitempty"`
 	BotToken    string `json:"bot_token,omitempty"`     // xoxb-... (supports env:VAR)
 	AppToken    string `json:"app_token,omitempty"`     // xapp-... for Socket Mode (supports env:VAR)
-	ChannelID   string `json:"channel_id,omitempty"`    // target channel for alerts
+	ChannelID   string `json:"channel_id,omitempty"`    // target channel for alerts & 2-way polling
 	OwnerUserID string `json:"owner_user_id,omitempty"` // immutable Slack Member ID (e.g. U012AB3CD)
 }
 
 type DiscordCfg struct {
+	Mode        string `json:"mode,omitempty"`          // "1-way" | "2-way"
 	WebhookURL  string `json:"webhook_url,omitempty"`
 	BotToken    string `json:"bot_token,omitempty"`     // supports env:VAR
-	ChannelID   string `json:"channel_id,omitempty"`    // target channel for alerts
+	ChannelID   string `json:"channel_id,omitempty"`    // target channel for alerts & 2-way polling
 	OwnerUserID string `json:"owner_user_id,omitempty"` // immutable Discord Snowflake ID
 }
 
 type TeamsCfg struct {
+	Mode        string `json:"mode,omitempty"`          // "1-way" | "2-way"
 	WebhookURL  string `json:"webhook_url,omitempty"`
 	TenantID    string `json:"tenant_id,omitempty"`
 	ClientID    string `json:"client_id,omitempty"`

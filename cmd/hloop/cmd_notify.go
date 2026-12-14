@@ -136,14 +136,33 @@ func cmdNotify(args []string) error {
 		return cmdNotifyPolicy(rest)
 	case "role":
 		return cmdNotifyRole(rest)
+	case "mode":
+		return cmdNotifyMode(rest)
 	case "listen":
 		g, _ := store.LoadGlobal()
-		if g.Telegram.Token == "" || g.Telegram.ChatID == 0 {
-			return fmt.Errorf("telegram is not set up: hloop notify setup telegram")
-		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		return notify.NewBot(g, exePath(), os.Stdout).Listen(ctx)
+		bot := notify.NewBot(g, exePath(), os.Stdout)
+		d := notify.NewDispatcher(os.Stderr)
+		d.G = g
+		var started int
+		errCh := make(chan error, 4)
+		if store.ResolveSecret(g.Telegram.Token) != "" && g.Telegram.ChatID != 0 && store.ChannelAllowed(g, "telegram") {
+			started++
+			go func() { errCh <- bot.Listen(ctx) }()
+		}
+		if g.Slack.Mode == "2-way" && store.ResolveSecret(g.Slack.BotToken) != "" && g.Slack.ChannelID != "" && store.ChannelAllowed(g, "slack") {
+			started++
+			go func() { errCh <- notify.ListenSlack(ctx, bot, d) }()
+		}
+		if g.Discord.Mode == "2-way" && store.ResolveSecret(g.Discord.BotToken) != "" && g.Discord.ChannelID != "" && store.ChannelAllowed(g, "discord") {
+			started++
+			go func() { errCh <- notify.ListenDiscord(ctx, bot, d) }()
+		}
+		if started == 0 {
+			return fmt.Errorf("no 2-way channels configured (run `hloop notify setup telegram`, `hloop notify setup slack --bot`, or `hloop notify setup discord --bot`)")
+		}
+		return <-errCh
 	case "service":
 		if len(rest) == 0 || (rest[0] != "install" && rest[0] != "remove") {
 			return fmt.Errorf("usage: hloop notify service install|remove")
@@ -304,6 +323,23 @@ func setupSimpleWebhook(kind string, args []string) error {
 		return err
 	}
 
+	// If the user ran interactively without specifying --url, --bot, or --sso,
+	// ask whether they want 1-way alerts or 2-way remote control.
+	if *rawURL == "" && !*botMode && !*ssoMode {
+		r := bufio.NewReader(os.Stdin)
+		fmt.Printf("How would you like to use %s?\n", kind)
+		fmt.Println("  1) 1-way (alerts only via incoming webhook)")
+		fmt.Println("  2) 2-way (alerts + remote control commands with RBAC)")
+		choice := strings.ToLower(strings.TrimSpace(prompt(r, "Choose 1 or 2", "2")))
+		if choice == "2" || choice == "2-way" {
+			if kind == "teams" {
+				*ssoMode = true
+			} else {
+				*botMode = true
+			}
+		}
+	}
+
 	if *botMode && (kind == "slack" || kind == "discord") {
 		r := bufio.NewReader(os.Stdin)
 		if kind == "slack" {
@@ -338,11 +374,13 @@ func setupSimpleWebhook(kind string, args []string) error {
 		}
 		g, _ := store.LoadGlobal()
 		if kind == "slack" {
+			g.Slack.Mode = "2-way"
 			g.Slack.BotToken = tok
 			g.Slack.AppToken = strings.TrimSpace(*appToken)
 			g.Slack.ChannelID = ch
 			g.Slack.OwnerUserID = owner
 		} else {
+			g.Discord.Mode = "2-way"
 			g.Discord.BotToken = tok
 			g.Discord.ChannelID = ch
 			g.Discord.OwnerUserID = owner
@@ -350,7 +388,8 @@ func setupSimpleWebhook(kind string, args []string) error {
 		if err := store.SaveGlobal(g); err != nil {
 			return err
 		}
-		fmt.Printf("%s bot configured (locked to owner ID %q; use `hloop notify role` to grant team access).\n", kind, orNone(owner))
+		fmt.Printf("%s 2-way bot configured (locked to owner ID %q; use `hloop notify role` for team access, `hloop notify mode %s 1-way` to switch).\n", kind, orNone(owner), kind)
+		fmt.Println("Start listening for inbound commands with: hloop notify listen")
 		return nil
 	}
 
@@ -369,13 +408,14 @@ func setupSimpleWebhook(kind string, args []string) error {
 		}
 		fmt.Printf("\nOpen %s in your browser and enter code: %s\n\n", dc.VerificationURI, dc.UserCode)
 		g, _ := store.LoadGlobal()
+		g.Teams.Mode = "2-way"
 		g.Teams.TenantID = *tenantID
 		g.Teams.ClientID = cid
 		g.Teams.OwnerUserID = strings.TrimSpace(*ownerID)
 		if err := store.SaveGlobal(g); err != nil {
 			return err
 		}
-		fmt.Println("Teams Entra ID SSO settings saved. Set access_token / team_id / channel_id once signed in.")
+		fmt.Println("Teams Entra ID 2-way SSO settings saved. Set access_token / team_id / channel_id once signed in.")
 		return nil
 	}
 
@@ -396,16 +436,20 @@ func setupSimpleWebhook(kind string, args []string) error {
 	g, _ := store.LoadGlobal()
 	switch kind {
 	case "slack":
+		g.Slack.Mode = "1-way"
 		g.Slack.WebhookURL = u
 	case "discord":
+		g.Discord.Mode = "1-way"
 		g.Discord.WebhookURL = u
 	case "teams":
+		g.Teams.Mode = "1-way"
 		g.Teams.WebhookURL = u
 	}
 	if err := store.SaveGlobal(g); err != nil {
 		return err
 	}
-	fmt.Printf("%s notifications enabled. Test with: hloop notify test\n", kind)
+	fmt.Printf("%s 1-way notifications enabled. Test with: hloop notify test\n", kind)
+	fmt.Printf("Switch to 2-way later with: hloop notify setup %s --bot (or `hloop notify mode %s 2-way`)\n", kind, kind)
 	fmt.Printf("Remove later with: hloop notify off %s\n", kind)
 	return nil
 }
@@ -582,6 +626,36 @@ func cmdNotifyRole(args []string) error {
 		return nil
 	}
 	return fmt.Errorf("usage: hloop notify role set <channel> <user-id> viewer|approver|admin | list | remove <channel> <user-id>")
+}
+
+func cmdNotifyMode(args []string) error {
+	if len(args) < 2 {
+		return fmt.Errorf("usage: hloop notify mode <slack|discord|teams> <1-way|2-way>")
+	}
+	ch := strings.ToLower(strings.TrimSpace(args[0]))
+	mode := strings.ToLower(strings.TrimSpace(args[1]))
+	if mode != "1-way" && mode != "2-way" {
+		return fmt.Errorf("mode must be 1-way or 2-way")
+	}
+	g, _ := store.LoadGlobal()
+	switch ch {
+	case "slack":
+		g.Slack.Mode = mode
+	case "discord":
+		g.Discord.Mode = mode
+	case "teams":
+		g.Teams.Mode = mode
+	default:
+		return fmt.Errorf("channel must be slack, discord, or teams")
+	}
+	if err := store.SaveGlobal(g); err != nil {
+		return err
+	}
+	fmt.Printf("Set %s notification mode to %s.\n", ch, mode)
+	if mode == "2-way" {
+		fmt.Println("Start listening for inbound commands with: hloop notify listen")
+	}
+	return nil
 }
 
 // ---------- schedule ----------

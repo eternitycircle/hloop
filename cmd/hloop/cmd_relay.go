@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -23,7 +24,8 @@ func cmdRelay(args []string) error {
 	case "serve":
 		fs := newFS("relay serve")
 		listen := fs.String("listen", ":8787", "address to listen on (e.g. :8787 or 127.0.0.1:8787)")
-		token := fs.String("token", "env:HLOOP_RELAY_TOKEN", "shared bearer token (or env:VAR_NAME)")
+		token := fs.String("token", "env:HLOOP_RELAY_TOKEN", "shared bearer token for /v1/inbound (or env:VAR_NAME)")
+		usersFile := fs.String("users-file", "", "optional 0600 JSON file mapping immutable user_id -> per-user Bearer token")
 		if _, err := parseArgs(fs, rest); err != nil {
 			return err
 		}
@@ -32,6 +34,18 @@ func cmdRelay(args []string) error {
 			return fmt.Errorf("relay token is empty: pass --token or set HLOOP_RELAY_TOKEN")
 		}
 		srv := notify.NewRelayServer(tok)
+		if strings.TrimSpace(*usersFile) != "" {
+			b, err := os.ReadFile(strings.TrimSpace(*usersFile))
+			if err != nil {
+				return fmt.Errorf("read --users-file: %w", err)
+			}
+			var ut map[string]string
+			if err := json.Unmarshal(b, &ut); err != nil {
+				return fmt.Errorf("parse --users-file: %w", err)
+			}
+			srv.UserTokens = ut
+			fmt.Printf("Loaded %d per-user relay tokens from %s\n", len(ut), *usersFile)
+		}
 		httpSrv := &http.Server{
 			Addr:              *listen,
 			Handler:           srv.Handler(),

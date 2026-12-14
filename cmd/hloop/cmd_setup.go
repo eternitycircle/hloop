@@ -20,6 +20,8 @@ func cmdSetup(args []string) error {
 	adapterName := fs.String("adapter", "", "default harness adapter (e.g. agy, claude-code)")
 	tier := fs.String("tier", "", "default model tier (fast, standard, critical, or none)")
 	agents := fs.String("agents", "", "comma-separated default extra agents (e.g. reviewer, or none)")
+	sandboxMode := fs.String("sandbox", "", "default sandbox mode (docker, bwrap, or none)")
+	skipPerms := fs.Bool("skip-permissions", false, "allow harness --dangerously-skip-permissions")
 	projectOnly := fs.Bool("project", false, "update the current project's .loop/config.json instead of global defaults")
 	show := fs.Bool("show", false, "show current setup without changing anything")
 	if err := fs.Parse(args); err != nil {
@@ -37,6 +39,7 @@ func cmdSetup(args []string) error {
 				return err
 			}
 			fmt.Printf("Project: %s (%s)\n", cfg.Name, p.Root)
+			fmt.Printf("  sandbox: %s (skip_permissions=%v)\n", orString(cfg.Sandbox.Mode, "none"), cfg.Sandbox.SkipPermissions)
 			for _, name := range cfg.Pipeline {
 				ag := cfg.Agents[name]
 				t := ag.Tier
@@ -54,6 +57,7 @@ func cmdSetup(args []string) error {
 		fmt.Printf("Global defaults (%s):\n", store.ConfigHome()+"/defaults.json")
 		fmt.Printf("  adapter: %s\n", orString(ud.Adapter, "(auto-detect)"))
 		fmt.Printf("  tier:    %s\n", orString(ud.Tier, "(harness default)"))
+		fmt.Printf("  sandbox: %s (skip_permissions=%v)\n", orString(ud.SandboxMode, "none"), ud.SkipPermissions)
 		if len(ud.Agents) == 0 {
 			fmt.Printf("  agents:  builder only\n")
 		} else {
@@ -61,6 +65,9 @@ func cmdSetup(args []string) error {
 		}
 		return nil
 	}
+
+	_ = sandboxMode
+	_ = skipPerms
 
 	nonInteractive := *adapterName != "" || *tier != "" || *agents != ""
 

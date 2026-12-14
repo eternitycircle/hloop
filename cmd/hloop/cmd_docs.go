@@ -117,19 +117,20 @@ Usage:
   hloop notify setup webhook [--url <url|env:VAR>] [--secret <sec|env:VAR>]
   hloop notify setup telegram [--token <bot-token>]
   hloop notify setup ntfy [--topic <topic>] [--server <url>]
+  hloop notify mode <slack|discord|teams> <1-way|2-way>    switch between 1-way alerts and 2-way control
   hloop notify test                                        send a test notification
   hloop notify status                                      show all channels, 2FA, policy, and service state
   hloop notify off [slack|discord|teams|webhook|telegram|ntfy|desktop|all]
   hloop notify totp setup [--window 15] | disable | status 2FA step-up auth (/unlock <code>)
   hloop notify policy allow <ch1,ch2> | disable <ch1,ch2> | clear | show
   hloop notify role set <ch> <user-id> viewer|approver|admin | list | remove <ch> <user-id>
-  hloop notify listen                                      run Telegram bot listener in foreground
+  hloop notify listen                                      run all configured 2-way listeners (Telegram, Slack, Discord)
   hloop notify service install | remove                    install/remove background listener service
 `,
 	"relay": `hloop relay - self-hosted multi-user relay for one shared workspace bot
 
 Usage:
-  hloop relay serve [--listen :8787] [--token env:HLOOP_RELAY_TOKEN]
+  hloop relay serve [--listen :8787] [--token env:HLOOP_RELAY_TOKEN] [--users-file users.json]
   hloop relay connect --url <https://...> --token <tok|env:VAR> --user <slack:U...> [--save=true]
   hloop relay status
 
@@ -147,6 +148,7 @@ Common keys:
   sandbox.mode                 none | docker | bwrap
   sandbox.image                container image for docker mode
   sandbox.network              none | bridge
+  sandbox.skip_permissions     true | false (allow --dangerously-skip-permissions)
   guard.allowed_paths          comma-separated repo path prefixes/globs
   guard.denied_paths           comma-separated repo path prefixes/globs
   guard.path_scope             block | notify | off

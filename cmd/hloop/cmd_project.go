@@ -663,6 +663,15 @@ func cmdConfig(args []string) error {
 			return fmt.Errorf("sandbox.network must be none or bridge")
 		}
 		cfg.Sandbox.Network = val
+	case "sandbox.skip_permissions":
+		switch strings.ToLower(strings.TrimSpace(val)) {
+		case "true", "on", "yes", "1":
+			cfg.Sandbox.SkipPermissions = true
+		case "false", "off", "no", "0":
+			cfg.Sandbox.SkipPermissions = false
+		default:
+			return fmt.Errorf("sandbox.skip_permissions must be true or false")
+		}
 	case "path_extra":
 		cfg.PathExtra = nil
 		for _, e := range strings.Split(val, string(os.PathListSeparator)) {
