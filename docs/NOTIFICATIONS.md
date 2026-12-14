@@ -4,15 +4,17 @@
 
 ## Supported Channels
 
-| Channel | Direction | Setup / Config |
-| :--- | :--- | :--- |
-| **Slack** | One-way alerts (Incoming Webhook) | `slack.webhook_url` in `notify.json` |
-| **Discord** | One-way alerts (Webhook) | `discord.webhook_url` in `notify.json` |
-| **Microsoft Teams** | One-way alerts (`MessageCard` Webhook) | `teams.webhook_url` in `notify.json` |
-| **Generic Webhook** | One-way JSON POST + optional HMAC-SHA256 signature | `webhook.url` and `webhook.secret` in `notify.json` |
-| **Telegram** | Two-way chat & inline buttons (one paired user) | `hloop notify setup telegram` |
-| **ntfy** | One-way push alerts | `hloop notify setup ntfy` |
-| **Desktop** | Local OS notification | Enabled by default (`no_desktop: true` to disable) |
+| Channel | Direction | Setup Command | Remove Command |
+| :--- | :--- | :--- | :--- |
+| **Slack** | One-way alerts (Incoming Webhook) | `hloop notify setup slack` | `hloop notify off slack` |
+| **Discord** | One-way alerts (Webhook) | `hloop notify setup discord` | `hloop notify off discord` |
+| **Microsoft Teams** | One-way alerts (`MessageCard` Webhook) | `hloop notify setup teams` | `hloop notify off teams` |
+| **Generic Webhook** | One-way JSON POST + optional HMAC-SHA256 | `hloop notify setup webhook` | `hloop notify off webhook` |
+| **Telegram** | Two-way chat & inline buttons | `hloop notify setup telegram` | `hloop notify off telegram` |
+| **ntfy** | One-way push alerts | `hloop notify setup ntfy` | `hloop notify off ntfy` |
+| **Desktop** | Local OS notification | Enabled by default | `hloop notify off desktop` |
+
+Use `hloop notify status` to see active channels, `hloop notify test` to send a test alert, `hloop notify off all` to turn off all channels, `hloop notify totp setup|disable|status` for 2FA, and `hloop notify policy allow|disable|clear|show` for corporate channel restrictions.
 
 ### Generic Webhook Signing
 When `webhook.secret` is set, `hloop` signs the raw JSON request body with HMAC-SHA256 and sends the hex digest in the `X-Hloop-Signature-256: sha256=<hex>` header.

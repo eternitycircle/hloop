@@ -72,10 +72,12 @@ Agents
   hloop review run|submit|list              independent review of recent work
   hloop adapter list|check|show|add         harness CLIs hloop can drive
 
-Phone
-  hloop notify setup ntfy|telegram          one-way alerts or two-way chat (pair with a one-time code)
-  hloop notify test|status|off|listen
-  hloop notify service install|remove       keep the chat listener running
+Notifications & Remote Control
+  hloop notify setup slack|discord|teams|webhook|telegram|ntfy
+  hloop notify test|status|off [channel|all]|listen
+  hloop notify totp setup|disable|status        2FA step-up auth for remote commands
+  hloop notify policy allow|disable|clear|show  restrict allowed notification channels
+  hloop notify service install|remove           keep the chat listener running
 
 Other
   hloop trust [--show]          review and approve a project's loop configuration (needed after a clone/pull or if it changed)

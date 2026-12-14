@@ -19,30 +19,38 @@ import (
 
 func cmdNotify(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: hloop notify setup ntfy|telegram | test | status | off | listen | service install|remove")
+		return fmt.Errorf("usage: hloop notify setup slack|discord|teams|webhook|telegram|ntfy | test | status | off [channel|all] | totp setup|disable|status | policy allow|disable|clear|show | listen | service install|remove")
 	}
 	sub, rest := args[0], args[1:]
 	switch sub {
 	case "setup":
 		if len(rest) == 0 {
-			return fmt.Errorf("usage: hloop notify setup ntfy|telegram")
+			return fmt.Errorf("usage: hloop notify setup slack|discord|teams|webhook|telegram|ntfy")
 		}
 		switch rest[0] {
 		case "ntfy":
 			return setupNtfy(rest[1:])
 		case "telegram":
 			return setupTelegram(rest[1:])
+		case "slack":
+			return setupSimpleWebhook("slack", rest[1:])
+		case "discord":
+			return setupSimpleWebhook("discord", rest[1:])
+		case "teams":
+			return setupSimpleWebhook("teams", rest[1:])
+		case "webhook":
+			return setupGenericWebhook(rest[1:])
 		}
-		return fmt.Errorf("unknown channel %q (ntfy or telegram)", rest[0])
+		return fmt.Errorf("unknown channel %q (slack, discord, teams, webhook, telegram, or ntfy)", rest[0])
 	case "test":
 		g, _ := store.LoadGlobal()
 		d := notify.NewDispatcher(os.Stderr)
 		d.G = g
 		ch := d.Channels()
 		if len(ch) == 0 {
-			return fmt.Errorf("nothing configured yet: hloop notify setup ntfy|telegram")
+			return fmt.Errorf("nothing configured (or all channels blocked by policy): hloop notify setup slack|discord|teams|webhook|telegram|ntfy")
 		}
-		d.Send(notify.Event{Kind: notify.KindComplete, Title: "hloop test", Body: "If you can read this on your phone, notifications work.", Priority: 3})
+		d.Send(notify.Event{Kind: notify.KindComplete, Title: "hloop test", Body: "If you can read this, hloop notifications work.", Priority: 3})
 		fmt.Println("Sent a test notification via:", strings.Join(ch, ", "))
 		return nil
 	case "status":
@@ -61,10 +69,36 @@ func cmdNotify(args []string) error {
 		} else {
 			fmt.Println("telegram: off")
 		}
+		printWebhookStatus("slack", g.Slack.WebhookURL)
+		printWebhookStatus("discord", g.Discord.WebhookURL)
+		printWebhookStatus("teams", g.Teams.WebhookURL)
+		if g.Webhook.URL != "" {
+			signed := "unsigned"
+			if g.Webhook.Secret != "" {
+				signed = "HMAC-SHA256 signed"
+			}
+			fmt.Printf("webhook: on (%s)\n", signed)
+		} else {
+			fmt.Println("webhook: off")
+		}
+		if g.TOTP.Enabled {
+			w := g.TOTP.WindowMinutes
+			if w <= 0 {
+				w = 15
+			}
+			fmt.Printf("totp (2FA): on (unlock window %dm)\n", w)
+		} else {
+			fmt.Println("totp (2FA): off")
+		}
+		if envAllow := strings.TrimSpace(os.Getenv("HLOOP_ALLOWED_CHANNELS")); envAllow != "" {
+			fmt.Printf("policy: env HLOOP_ALLOWED_CHANNELS=%s\n", envAllow)
+		} else if len(g.Policy.AllowedChannels) > 0 || len(g.Policy.DisabledChannels) > 0 {
+			fmt.Printf("policy: allowed=%v disabled=%v\n", g.Policy.AllowedChannels, g.Policy.DisabledChannels)
+		}
 		fmt.Printf("desktop alerts: %v\n", !g.NoDesktop)
 		fmt.Println("service:", map[bool]string{true: "installed", false: "not installed"}[sched.Installed(sched.Spec{Kind: "listen"})])
 		return nil
-	case "off":
+	case "off", "remove":
 		which := "all"
 		if len(rest) > 0 {
 			which = rest[0]
@@ -75,18 +109,31 @@ func cmdNotify(args []string) error {
 			g.Ntfy = store.NtfyCfg{}
 		case "telegram":
 			g.Telegram = store.TelegramCfg{}
+		case "slack":
+			g.Slack = store.SlackCfg{}
+		case "discord":
+			g.Discord = store.DiscordCfg{}
+		case "teams":
+			g.Teams = store.TeamsCfg{}
+		case "webhook":
+			g.Webhook = store.WebhookCfg{}
 		case "desktop":
 			g.NoDesktop = true
 		case "all":
 			g.Ntfy, g.Telegram = store.NtfyCfg{}, store.TelegramCfg{}
+			g.Slack, g.Discord, g.Teams, g.Webhook = store.SlackCfg{}, store.DiscordCfg{}, store.TeamsCfg{}, store.WebhookCfg{}
 		default:
-			return fmt.Errorf("usage: hloop notify off [ntfy|telegram|desktop|all]")
+			return fmt.Errorf("usage: hloop notify off [ntfy|telegram|slack|discord|teams|webhook|desktop|all]")
 		}
 		if err := store.SaveGlobal(g); err != nil {
 			return err
 		}
 		fmt.Println("Turned off:", which)
 		return nil
+	case "totp":
+		return cmdNotifyTOTP(rest)
+	case "policy":
+		return cmdNotifyPolicy(rest)
 	case "listen":
 		g, _ := store.LoadGlobal()
 		if g.Telegram.Token == "" || g.Telegram.ChatID == 0 {
@@ -226,6 +273,182 @@ func setupTelegram(args []string) error {
 	fmt.Println("    hloop notify listen            (foreground)")
 	fmt.Println("    hloop notify service install   (start automatically at login/boot)")
 	return nil
+}
+
+func printWebhookStatus(name, raw string) {
+	if raw == "" {
+		fmt.Printf("%s: off\n", name)
+		return
+	}
+	if strings.HasPrefix(strings.TrimSpace(raw), "env:") {
+		fmt.Printf("%s: on (%s)\n", name, strings.TrimSpace(raw))
+		return
+	}
+	fmt.Printf("%s: on\n", name)
+}
+
+func setupSimpleWebhook(kind string, args []string) error {
+	fs := newFS("notify setup " + kind)
+	rawURL := fs.String("url", "", "incoming webhook URL (or env:VAR_NAME)")
+	if _, err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	u := strings.TrimSpace(*rawURL)
+	if u == "" {
+		r := bufio.NewReader(os.Stdin)
+		fmt.Printf("Enter your %s webhook URL (or env:VAR_NAME to avoid storing it in plaintext):\n", kind)
+		u = prompt(r, "Webhook URL", "")
+	}
+	if u == "" {
+		return fmt.Errorf("no webhook URL given")
+	}
+	if !strings.HasPrefix(u, "env:") {
+		if parsed, err := url.Parse(u); err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return fmt.Errorf("webhook URL must start with https:// (or env:VAR_NAME)")
+		}
+	}
+	g, _ := store.LoadGlobal()
+	switch kind {
+	case "slack":
+		g.Slack.WebhookURL = u
+	case "discord":
+		g.Discord.WebhookURL = u
+	case "teams":
+		g.Teams.WebhookURL = u
+	}
+	if err := store.SaveGlobal(g); err != nil {
+		return err
+	}
+	fmt.Printf("%s notifications enabled. Test with: hloop notify test\n", kind)
+	fmt.Printf("Remove later with: hloop notify off %s\n", kind)
+	return nil
+}
+
+func setupGenericWebhook(args []string) error {
+	fs := newFS("notify setup webhook")
+	rawURL := fs.String("url", "", "webhook URL (or env:VAR_NAME)")
+	secret := fs.String("secret", "", "optional HMAC-SHA256 signing secret (or env:VAR_NAME)")
+	if _, err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	u := strings.TrimSpace(*rawURL)
+	sec := strings.TrimSpace(*secret)
+	if u == "" {
+		r := bufio.NewReader(os.Stdin)
+		u = prompt(r, "Webhook URL (https://... or env:VAR_NAME)", "")
+		if sec == "" {
+			sec = prompt(r, "HMAC-SHA256 signing secret (optional, or env:VAR_NAME)", "")
+		}
+	}
+	if u == "" {
+		return fmt.Errorf("no webhook URL given")
+	}
+	if !strings.HasPrefix(u, "env:") {
+		if parsed, err := url.Parse(u); err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return fmt.Errorf("webhook URL must start with https:// (or env:VAR_NAME)")
+		}
+	}
+	g, _ := store.LoadGlobal()
+	g.Webhook = store.WebhookCfg{URL: u, Secret: sec}
+	if err := store.SaveGlobal(g); err != nil {
+		return err
+	}
+	fmt.Println("Generic webhook enabled. Test with: hloop notify test")
+	fmt.Println("Remove later with: hloop notify off webhook")
+	return nil
+}
+
+func cmdNotifyTOTP(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("usage: hloop notify totp setup [--window 15] | disable | status")
+	}
+	switch args[0] {
+	case "setup":
+		fs := newFS("notify totp setup")
+		window := fs.Int("window", 15, "unlock duration in minutes")
+		if _, err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		sec, err := notify.GenerateTOTPSecret()
+		if err != nil {
+			return err
+		}
+		g, _ := store.LoadGlobal()
+		g.TOTP = store.TOTPCfg{Enabled: true, Secret: sec, WindowMinutes: *window}
+		if err := store.SaveGlobal(g); err != nil {
+			return err
+		}
+		fmt.Println("2FA (TOTP) enabled for high-impact remote commands.")
+		fmt.Printf("Secret (Base32): %s\n", sec)
+		fmt.Printf("Authenticator URI: %s\n", notify.TOTPURI("user", sec))
+		fmt.Println("Add this to your authenticator app, then unlock remote commands with: /unlock <6-digit-code>")
+		return nil
+	case "disable":
+		g, _ := store.LoadGlobal()
+		g.TOTP = store.TOTPCfg{}
+		if err := store.SaveGlobal(g); err != nil {
+			return err
+		}
+		fmt.Println("2FA (TOTP) disabled.")
+		return nil
+	case "status":
+		g, _ := store.LoadGlobal()
+		if g.TOTP.Enabled {
+			w := g.TOTP.WindowMinutes
+			if w <= 0 {
+				w = 15
+			}
+			fmt.Printf("totp (2FA): on (unlock window %dm)\n", w)
+		} else {
+			fmt.Println("totp (2FA): off")
+		}
+		return nil
+	}
+	return fmt.Errorf("usage: hloop notify totp setup [--window 15] | disable | status")
+}
+
+func cmdNotifyPolicy(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("usage: hloop notify policy allow <ch1,ch2> | disable <ch1,ch2> | clear | show")
+	}
+	g, _ := store.LoadGlobal()
+	switch args[0] {
+	case "show":
+		if envAllow := strings.TrimSpace(os.Getenv("HLOOP_ALLOWED_CHANNELS")); envAllow != "" {
+			fmt.Printf("HLOOP_ALLOWED_CHANNELS=%s (overrides config)\n", envAllow)
+		}
+		fmt.Printf("allowed_channels:  %v\n", g.Policy.AllowedChannels)
+		fmt.Printf("disabled_channels: %v\n", g.Policy.DisabledChannels)
+		return nil
+	case "clear":
+		g.Policy = store.NotifyPolicy{}
+		if err := store.SaveGlobal(g); err != nil {
+			return err
+		}
+		fmt.Println("Notification channel policy cleared.")
+		return nil
+	case "allow", "disable":
+		if len(args) < 2 {
+			return fmt.Errorf("usage: hloop notify policy %s <slack,teams,...>", args[0])
+		}
+		var list []string
+		for _, p := range strings.Split(args[1], ",") {
+			if s := strings.ToLower(strings.TrimSpace(p)); s != "" {
+				list = append(list, s)
+			}
+		}
+		if args[0] == "allow" {
+			g.Policy.AllowedChannels = list
+		} else {
+			g.Policy.DisabledChannels = list
+		}
+		if err := store.SaveGlobal(g); err != nil {
+			return err
+		}
+		fmt.Printf("Updated policy (%s): %v\n", args[0], list)
+		return nil
+	}
+	return fmt.Errorf("usage: hloop notify policy allow <ch1,ch2> | disable <ch1,ch2> | clear | show")
 }
 
 // ---------- schedule ----------
