@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"net/url"
+	"os/exec"
 	"strings"
 	"time"
 )
@@ -23,6 +24,35 @@ func GenerateTOTPSecret() (string, error) {
 		return "", err
 	}
 	return base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b), nil
+}
+
+// FormatTOTPSecret groups a Base32 secret into 4-character blocks for easy manual entry.
+func FormatTOTPSecret(secret string) string {
+	s := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(secret), " ", ""))
+	var parts []string
+	for i := 0; i < len(s); i += 4 {
+		end := i + 4
+		if end > len(s) {
+			end = len(s)
+		}
+		parts = append(parts, s[i:end])
+	}
+	return strings.Join(parts, " ")
+}
+
+// RenderQR renders uri as a scannable ANSI UTF-8 terminal QR code using
+// qrencode if installed on PATH. Never writes the secret to disk.
+func RenderQR(uri string) (string, bool) {
+	bin, err := exec.LookPath("qrencode")
+	if err != nil {
+		return "", false
+	}
+	// #nosec G204 -- fixed binary looked up on PATH, argv-only, no shell
+	out, err := exec.Command(bin, "-t", "ANSIUTF8", "-m", "2", "--", uri).Output()
+	if err != nil || len(out) == 0 {
+		return "", false
+	}
+	return string(out), true
 }
 
 // TOTPURI returns an otpauth:// URI for importing into an authenticator app.

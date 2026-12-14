@@ -496,6 +496,7 @@ func cmdNotifyTOTP(args []string) error {
 	case "setup":
 		fs := newFS("notify totp setup")
 		window := fs.Int("window", 15, "unlock duration in minutes")
+		noVerify := fs.Bool("no-verify", false, "skip the 6-digit confirmation check (for non-interactive setup)")
 		if _, err := parseArgs(fs, args[1:]); err != nil {
 			return err
 		}
@@ -503,15 +504,33 @@ func cmdNotifyTOTP(args []string) error {
 		if err != nil {
 			return err
 		}
+		uri := notify.TOTPURI("user", sec)
+		fmt.Println("Add hloop to your authenticator app (Google Authenticator, 1Password, Authy, Bitwarden, etc.):")
+		fmt.Println()
+		if qr, ok := notify.RenderQR(uri); ok {
+			fmt.Print(qr)
+			fmt.Println()
+		} else {
+			fmt.Println("  (Tip: install `qrencode` for a scannable terminal QR code)")
+		}
+		fmt.Printf("  Manual key: %s\n", notify.FormatTOTPSecret(sec))
+		fmt.Printf("  URI:        %s\n\n", uri)
+
+		if !*noVerify {
+			r := bufio.NewReader(os.Stdin)
+			code := prompt(r, "Enter the 6-digit code from your authenticator app to confirm", "")
+			if !notify.VerifyTOTP(sec, code, time.Now()) {
+				return fmt.Errorf("code did not match; 2FA was NOT enabled (check your device clock and try again)")
+			}
+		}
+
 		g, _ := store.LoadGlobal()
 		g.TOTP = store.TOTPCfg{Enabled: true, Secret: sec, WindowMinutes: *window}
 		if err := store.SaveGlobal(g); err != nil {
 			return err
 		}
-		fmt.Println("2FA (TOTP) enabled for high-impact remote commands.")
-		fmt.Printf("Secret (Base32): %s\n", sec)
-		fmt.Printf("Authenticator URI: %s\n", notify.TOTPURI("user", sec))
-		fmt.Println("Add this to your authenticator app, then unlock remote commands with: /unlock <6-digit-code>")
+		fmt.Printf("2FA (TOTP) enabled (unlock window: %d minutes).\n", *window)
+		fmt.Println("Unlock high-impact remote commands with: /unlock <6-digit-code>")
 		return nil
 	case "disable":
 		g, _ := store.LoadGlobal()
