@@ -33,7 +33,7 @@ func (d *Dispatcher) postJSON(url string, payload any, extraHeaders map[string]s
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return fmt.Errorf("%s", strings.ReplaceAll(err.Error(), url, "<redacted-url>"))
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, resp.Body)

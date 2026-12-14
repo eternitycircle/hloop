@@ -39,12 +39,13 @@ type pendingRelay struct {
 // Each user's laptop connects outbound via long-poll (works behind NAT/firewalls)
 // and only ever receives messages addressed to their own immutable UserID.
 type RelayServer struct {
-	Token string // required Bearer token for authentication
+	Token      string            // Bearer token for /v1/inbound (and fallback for /v1/poll if UserTokens is empty)
+	UserTokens map[string]string // optional per-user Bearer tokens: userID -> token (prevents cross-user polling)
 
-	mu      sync.Mutex
-	queues  map[string]chan pendingRelay
+	mu       sync.Mutex
+	queues   map[string]chan pendingRelay
 	inFlight map[string]chan RelayResponse
-	seq     int64
+	seq      int64
 }
 
 func NewRelayServer(token string) *RelayServer {
@@ -61,6 +62,21 @@ func (s *RelayServer) authOK(r *http.Request) bool {
 	}
 	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	return subtle.ConstantTimeCompare([]byte(got), []byte(s.Token)) == 1
+}
+
+// authUser authenticates a /v1/poll or /v1/reply request for a specific userID.
+// When UserTokens is configured, the caller must present the token assigned to
+// that exact userID so one developer can never poll another developer's queue.
+func (s *RelayServer) authUser(r *http.Request, userID string) bool {
+	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if len(s.UserTokens) > 0 {
+		want, ok := s.UserTokens[userID]
+		if !ok || want == "" {
+			return false
+		}
+		return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+	}
+	return s.authOK(r)
 }
 
 func (s *RelayServer) queueFor(userID string) chan pendingRelay {
@@ -142,13 +158,17 @@ func (s *RelayServer) handleInbound(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *RelayServer) handlePoll(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet || !s.authOK(r) {
+	if r.Method != http.MethodGet {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 	uid := strings.TrimSpace(r.URL.Query().Get("user"))
 	if uid == "" {
 		http.Error(w, "user query param required", http.StatusBadRequest)
+		return
+	}
+	if !s.authUser(r, uid) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 	q := s.queueFor(uid)
@@ -164,13 +184,23 @@ func (s *RelayServer) handlePoll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *RelayServer) handleReply(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost || !s.authOK(r) {
+	if r.Method != http.MethodPost {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 	var rep RelayResponse
 	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&rep); err != nil {
 		http.Error(w, "bad json", http.StatusBadRequest)
+		return
+	}
+	uid := strings.TrimSpace(r.URL.Query().Get("user"))
+	if len(s.UserTokens) > 0 {
+		if !s.authUser(r, uid) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+	} else if !s.authOK(r) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 	s.mu.Lock()
@@ -224,9 +254,13 @@ func (c *RelayClient) PollOnce(ctx context.Context) (bool, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&rreq); err != nil {
 		return false, err
 	}
+	if rreq.UserID != c.UserID {
+		return false, fmt.Errorf("relay user_id mismatch: got %q, want %q", rreq.UserID, c.UserID)
+	}
 	replyText := c.Handler(ctx, rreq)
 	b, _ := json.Marshal(RelayResponse{ID: rreq.ID, Text: replyText})
-	postReq, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(c.BaseURL, "/")+"/v1/reply", bytes.NewReader(b))
+	replyURL := fmt.Sprintf("%s/v1/reply?user=%s", strings.TrimRight(c.BaseURL, "/"), url.QueryEscape(c.UserID))
+	postReq, err := http.NewRequestWithContext(ctx, http.MethodPost, replyURL, bytes.NewReader(b))
 	if err != nil {
 		return true, err
 	}

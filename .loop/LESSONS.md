@@ -3,6 +3,9 @@
 
 Short, durable facts about working on this project, learned the hard way. Active lessons are given to every agent turn. Lessons proposed by an agent wait for a human (`hloop lesson approve <id>`).
 
+## Active
+- **L3** Run a security audit after each code change to ensure proper security procedures and no regressions (from cli, 2026-12-14)
+
 ## Proposed (not used until approved)
 - **L1** Run tests with go test ./... ; cmd/hloop e2e tests take about 50 s. No third-party dependencies. (from agent:adopter, 2026-10-15)
 - **L2** Never edit .loop/ledger.json or generated .loop/*.md by hand; use hloop commands. (from agent:adopter, 2026-10-15)

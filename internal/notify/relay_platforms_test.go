@@ -112,3 +112,39 @@ func TestRelayRoutesByImmutableUserID(t *testing.T) {
 		t.Fatalf("alice PollOnce error: %v", err)
 	}
 }
+
+func TestRelayPerUserTokenPreventsImpersonation(t *testing.T) {
+	rs := NewRelayServer("inbound-secret")
+	rs.UserTokens = map[string]string{
+		"slack:U_ALICE": "alice-token",
+		"slack:U_BOB":   "bob-token",
+	}
+	srv := httptest.NewServer(rs.Handler())
+	defer srv.Close()
+
+	// Bob tries to poll Alice's queue using Bob's token -> must be 401 Unauthorized.
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/v1/poll?user=slack:U_ALICE", nil)
+	req.Header.Set("Authorization", "Bearer bob-token")
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 when Bob polls Alice's queue, got %d", resp.StatusCode)
+	}
+}
+
+func TestWebhookErrorsScrubSecretURL(t *testing.T) {
+	secretURL := "http://127.0.0.1:1/hooks/SUPER_SECRET_TOKEN"
+	d := &Dispatcher{
+		G: store.Global{Slack: store.SlackCfg{WebhookURL: secretURL}},
+	}
+	err := d.SendSlack(Event{Kind: KindError, Title: "test"})
+	if err == nil {
+		t.Fatal("expected network error")
+	}
+	if strings.Contains(err.Error(), "SUPER_SECRET_TOKEN") {
+		t.Fatalf("webhook secret leaked in error: %v", err)
+	}
+}

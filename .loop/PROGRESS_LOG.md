@@ -63,6 +63,7 @@ The complete history of the loop, oldest first. Nothing is ever removed. PROGRES
 - 08:12 T12 finished: Implement TOTP 2FA step-up authentication for remote bot commands (6e29984). Implemented RFC 6238 TOTP 2FA step-up authentication for remote bot commands
 - 08:12 T13 finished: Add sandbox execution mode (docker/bwrap), agent env scrubbing, and env-var secret references (6e29984). Added docker/bwrap sandbox wrapping, agent env secret scrubbing, and env:VAR secret references
 - 08:12 T14 finished: Add path allowlist/denylist guardrails and structured JSONL audit logging (6e29984). Added allowed_paths/denied_paths guardrails and structured JSONL audit logging
+- 09:56 L3 lesson active: Run a security audit after each code change to ensure proper security procedures and no regressions
 
 ## Decisions made
 - 2026-12-14 D1: Default branch name: main or master: Default branch is main (matches CI workflows and origin/main)

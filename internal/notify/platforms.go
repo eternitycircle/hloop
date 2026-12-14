@@ -9,9 +9,12 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"hloop/internal/store"
 )
+
+var defaultPlatformHTTP = &http.Client{Timeout: 20 * time.Second}
 
 // SlackManifestURL returns a 1-click Slack App Manifest URL that pre-configures
 // Socket Mode, bot scopes, and DM/channel permissions for hloop.
@@ -28,7 +31,7 @@ type ChannelInfo struct {
 // SlackListChannels lists accessible Slack channels using a bot token (xoxb-...).
 func SlackListChannels(ctx context.Context, client *http.Client, baseURL, botToken string) ([]ChannelInfo, error) {
 	if client == nil {
-		client = http.DefaultClient
+		client = defaultPlatformHTTP
 	}
 	if baseURL == "" {
 		baseURL = "https://slack.com/api"

@@ -398,6 +398,13 @@
       "source": "agent:adopter",
       "added": "2026-10-15T14:19:21.649260001Z",
       "status": "proposed"
+    },
+    {
+      "id": "L3",
+      "text": "Run a security audit after each code change to ensure proper security procedures and no regressions",
+      "source": "cli",
+      "added": "2026-12-14T16:56:38.174548778Z",
+      "status": "active"
     }
   ],
   "next_task": 14,
@@ -405,5 +412,5 @@
   "next_decision": 3,
   "next_review": 0,
   "next_idea": 4,
-  "next_lesson": 2
+  "next_lesson": 3
 }
