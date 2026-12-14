@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"hloop/internal/store"
 )
 
 // Adapter is one harness CLI definition.
@@ -346,6 +348,7 @@ type RunOpts struct {
 	PathExtra []string
 	Log       io.Writer
 	Timeout   time.Duration
+	Sandbox   store.SandboxCfg
 }
 
 // ExpandArgs substitutes {prompt} in an argv template.
@@ -538,6 +541,7 @@ func (a Adapter) Run(ctx context.Context, o RunOpts) Result {
 		ctx, cancel = context.WithTimeout(ctx, o.Timeout)
 		defer cancel()
 	}
+	bin, args = WrapSandbox(o.Sandbox, o.Dir, bin, args)
 	cmd := exec.CommandContext(ctx, bin, args...)
 	prepare(cmd)
 	cmd.Dir = o.Dir

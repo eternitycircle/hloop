@@ -155,3 +155,42 @@ func TestTOTPGenerationVerificationAndBotStepUp(t *testing.T) {
 		t.Fatalf("expected audit.jsonl to record remote.run: %v (%s)", err, string(auditBytes))
 	}
 }
+
+func TestTOTPBruteForceLockout(t *testing.T) {
+	sec, err := GenerateTOTPSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(1700000000, 0).UTC()
+	validCode, _ := TOTPCode(sec, now)
+	wrongCode := "999999"
+	if validCode == wrongCode {
+		wrongCode = "888888"
+	}
+
+	home := t.TempDir()
+	t.Setenv("HLOOP_HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", home)
+
+	b := &Bot{
+		G: store.Global{
+			Telegram: store.TelegramCfg{UserID: 42, ChatID: 42},
+			TOTP:     store.TOTPCfg{Enabled: true, Secret: sec, WindowMinutes: 15},
+		},
+		Now: func() time.Time { return now },
+	}
+
+	for i := 0; i < 4; i++ {
+		if r := b.Exec(context.Background(), "/unlock "+wrongCode, nil); !strings.Contains(r.Text, "Invalid 2FA code") {
+			t.Fatalf("attempt %d: unexpected reply: %s", i+1, r.Text)
+		}
+	}
+	// 5th failure triggers 15-minute lockout.
+	if r := b.Exec(context.Background(), "/unlock "+wrongCode, nil); !strings.Contains(r.Text, "locked for 15 minutes") {
+		t.Fatalf("5th failure should trigger lockout, got: %s", r.Text)
+	}
+	// Even a valid code is rejected during the lockout window.
+	if r := b.Exec(context.Background(), "/unlock "+validCode, nil); !strings.Contains(r.Text, "Locked out") {
+		t.Fatalf("valid code should be rejected during lockout, got: %s", r.Text)
+	}
+}

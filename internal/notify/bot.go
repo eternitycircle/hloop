@@ -238,11 +238,31 @@ func (b *Bot) Exec(ctx context.Context, text string, rr *store.MsgRef) Reply {
 		if !b.G.TOTP.Enabled {
 			return Reply{Text: "2FA (TOTP) is not enabled."}
 		}
+		st := store.LoadTGState()
+		if st.UnlockLockedUntil != nil && st.UnlockLockedUntil.After(b.Now()) {
+			_ = store.AppendAudit(store.Project{}, store.AuditEvent{
+				Actor: fmt.Sprintf("telegram:%d", b.G.Telegram.UserID), Action: "remote.unlock", Outcome: "denied", Detail: "rate limited / locked out",
+			})
+			return Reply{Text: "Too many failed 2FA attempts. Locked out temporarily; try again later."}
+		}
 		sec := store.ResolveSecret(b.G.TOTP.Secret)
 		if !VerifyTOTP(sec, arg, b.Now()) {
+			locked := false
+			_ = store.UpdateTGState(func(s *store.TGState) {
+				s.UnlockFails++
+				if s.UnlockFails >= 5 {
+					until := b.Now().Add(15 * time.Minute)
+					s.UnlockLockedUntil = &until
+					s.UnlockFails = 0
+					locked = true
+				}
+			})
 			_ = store.AppendAudit(store.Project{}, store.AuditEvent{
 				Actor: fmt.Sprintf("telegram:%d", b.G.Telegram.UserID), Action: "remote.unlock", Outcome: "denied",
 			})
+			if locked {
+				return Reply{Text: "Invalid 2FA code. Too many failed attempts; /unlock locked for 15 minutes."}
+			}
 			return Reply{Text: "Invalid 2FA code. Usage: /unlock <6-digit-code>"}
 		}
 		mins := b.G.TOTP.WindowMinutes
@@ -250,7 +270,11 @@ func (b *Bot) Exec(ctx context.Context, text string, rr *store.MsgRef) Reply {
 			mins = 15
 		}
 		until := b.Now().Add(time.Duration(mins) * time.Minute)
-		_ = store.UpdateTGState(func(s *store.TGState) { s.UnlockedUntil = &until })
+		_ = store.UpdateTGState(func(s *store.TGState) {
+			s.UnlockedUntil = &until
+			s.UnlockFails = 0
+			s.UnlockLockedUntil = nil
+		})
 		_ = store.AppendAudit(store.Project{}, store.AuditEvent{
 			Actor: fmt.Sprintf("telegram:%d", b.G.Telegram.UserID), Action: "remote.unlock", Outcome: "ok",
 		})

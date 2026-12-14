@@ -634,6 +634,35 @@ func cmdConfig(args []string) error {
 			return fmt.Errorf("guard.mass_delete_count needs a whole number of at least 1")
 		}
 		cfg.Guards.MassDeleteCount = n
+	case "guard.path_scope":
+		if val != store.GuardBlock && val != store.GuardNotify && val != store.GuardOff {
+			return fmt.Errorf("%s must be block, notify or off", key)
+		}
+		cfg.Guards.PathScope = val
+	case "guard.allowed_paths", "guard.denied_paths":
+		var list []string
+		for _, p := range strings.Split(val, ",") {
+			if s := strings.TrimSpace(p); s != "" {
+				list = append(list, s)
+			}
+		}
+		if key == "guard.allowed_paths" {
+			cfg.Guards.AllowedPaths = list
+		} else {
+			cfg.Guards.DeniedPaths = list
+		}
+	case "sandbox.mode":
+		if val != "" && val != "none" && val != "docker" && val != "bwrap" {
+			return fmt.Errorf("sandbox.mode must be none, docker, or bwrap")
+		}
+		cfg.Sandbox.Mode = val
+	case "sandbox.image":
+		cfg.Sandbox.Image = val
+	case "sandbox.network":
+		if val != "" && val != "none" && val != "bridge" {
+			return fmt.Errorf("sandbox.network must be none or bridge")
+		}
+		cfg.Sandbox.Network = val
 	case "path_extra":
 		cfg.PathExtra = nil
 		for _, e := range strings.Split(val, string(os.PathListSeparator)) {

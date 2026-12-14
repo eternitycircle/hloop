@@ -804,10 +804,12 @@ type MsgRef struct {
 
 // TGState is the bot's mutable state (kept apart from the secrets file).
 type TGState struct {
-	Offset        int64             `json:"offset"`
-	Current       string            `json:"current,omitempty"`
-	Messages      map[string]MsgRef `json:"messages,omitempty"`
-	UnlockedUntil *time.Time        `json:"unlocked_until,omitempty"`
+	Offset            int64             `json:"offset"`
+	Current           string            `json:"current,omitempty"`
+	Messages          map[string]MsgRef `json:"messages,omitempty"`
+	UnlockedUntil     *time.Time        `json:"unlocked_until,omitempty"`
+	UnlockFails       int               `json:"unlock_fails,omitempty"`
+	UnlockLockedUntil *time.Time        `json:"unlock_locked_until,omitempty"`
 }
 
 func tgStatePath() string { return filepath.Join(ConfigHome(), "telegram-state.json") }
