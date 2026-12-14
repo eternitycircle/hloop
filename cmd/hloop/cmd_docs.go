@@ -82,18 +82,88 @@ func cmdDocs(args []string) error {
 
 // helpTopics maps commands to the reference page that explains them.
 var helpTopics = map[string]string{
-	"init": "getting-started", "adopt": "getting-started", "doctor": "troubleshooting", "trust": "safety",
+	"setup": "getting-started", "init": "getting-started", "adopt": "getting-started", "doctor": "troubleshooting", "trust": "safety",
 	"spec": "defining-work", "plan": "defining-work", "task": "defining-work", "decision": "defining-work",
 	"idea": "defining-work", "lesson": "defining-work", "blocker": "running", "note": "running",
 	"run": "running", "status": "running", "pause": "running", "resume": "running", "logs": "running",
 	"schedule": "running", "projects": "running", "gate": "verification", "review": "verification",
-	"agent": "agents", "adapter": "agents", "skill": "agents", "notify": "phone", "config": "commands",
+	"agent": "agents", "adapter": "agents", "skill": "agents", "notify": "phone", "relay": "phone", "config": "commands",
 	"tour": "overview", "docs": "overview", "files": "files", "release": "releases",
+}
+
+// cmdHelpSummary provides concise, up-to-date subcommand and flag help right in the terminal.
+var cmdHelpSummary = map[string]string{
+	"setup": `hloop setup - configure default harness, model tier, and agents
+
+Usage:
+  hloop setup                                  interactive global setup (~/.config/harness-loop/defaults.json)
+  hloop setup --show                           show current global defaults
+  hloop setup --project [--show]               configure or show the current project's .loop/config.json
+
+Flags:
+  --adapter <name>     default harness adapter (e.g. agy, claude-code, codex)
+  --tier <tier>        default model tier (fast, standard, critical, or none)
+  --agents <list>      comma-separated extra agents (e.g. reviewer, or none)
+  --project            apply to the current project instead of global defaults
+  --show               show current configuration without modifying anything
+  -C <dir|name>        target project (used with --project)
+`,
+	"notify": `hloop notify - configure notifications, 2FA, corporate policy, and RBAC
+
+Usage:
+  hloop notify setup slack [--url <url|env:VAR>] [--bot --token <tok> --owner <U...>]
+  hloop notify setup discord [--url <url|env:VAR>] [--bot --token <tok> --owner <id>]
+  hloop notify setup teams [--url <url|env:VAR>] [--sso --client-id <id> --tenant <id>]
+  hloop notify setup webhook [--url <url|env:VAR>] [--secret <sec|env:VAR>]
+  hloop notify setup telegram [--token <bot-token>]
+  hloop notify setup ntfy [--topic <topic>] [--server <url>]
+  hloop notify test                                        send a test notification
+  hloop notify status                                      show all channels, 2FA, policy, and service state
+  hloop notify off [slack|discord|teams|webhook|telegram|ntfy|desktop|all]
+  hloop notify totp setup [--window 15] | disable | status 2FA step-up auth (/unlock <code>)
+  hloop notify policy allow <ch1,ch2> | disable <ch1,ch2> | clear | show
+  hloop notify role set <ch> <user-id> viewer|approver|admin | list | remove <ch> <user-id>
+  hloop notify listen                                      run Telegram bot listener in foreground
+  hloop notify service install | remove                    install/remove background listener service
+`,
+	"relay": `hloop relay - self-hosted multi-user relay for one shared workspace bot
+
+Usage:
+  hloop relay serve [--listen :8787] [--token env:HLOOP_RELAY_TOKEN]
+  hloop relay connect --url <https://...> --token <tok|env:VAR> --user <slack:U...> [--save=true]
+  hloop relay status
+
+See docs/SELF_HOSTED_RELAY.md for 2-3 developer and enterprise setup guides.
+`,
+	"config": `hloop config - inspect or update .loop/config.json settings
+
+Usage:
+  hloop config show
+  hloop config set <key> <value>
+
+Common keys:
+  tdd                          on | off
+  max_turns_per_run            integer (default 25)
+  sandbox.mode                 none | docker | bwrap
+  sandbox.image                container image for docker mode
+  sandbox.network              none | bridge
+  guard.allowed_paths          comma-separated repo path prefixes/globs
+  guard.denied_paths           comma-separated repo path prefixes/globs
+  guard.path_scope             block | notify | off
+  guard.protected_branches     comma-separated branch names
+  guard.history_rewrite        block | notify | off
+  remote_tasks                 approve | auto
+`,
 }
 
 func cmdHelp(args []string) error {
 	if len(args) == 0 {
 		usage(os.Stdout)
+		fmt.Println("Tip: run `hloop help <command>` (e.g. `hloop help notify`, `hloop help setup`, `hloop help relay`, `hloop help config`) for subcommands and flags.")
+		return nil
+	}
+	if brief, ok := cmdHelpSummary[args[0]]; ok {
+		fmt.Print(brief)
 		return nil
 	}
 	topic := args[0]
