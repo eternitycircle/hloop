@@ -147,11 +147,12 @@ func quoteArgs(args []string) string {
 func tourSteps() []tourStep {
 	return []tourStep{
 		{"Welcome", func(t *tour) {
-			t.say("hloop runs an AI coding agent (Claude Code, Codex, Gemini CLI, ...) in a loop on your project, while it keeps the plan, the rules and the checks. Your harness is the worker; hloop is the supervisor.",
-				"This tour builds a throwaway project in a temporary folder and runs real hloop commands on it. It uses its own temporary settings, so it never touches your projects, and instead of an AI it uses a tiny built-in demo agent, so it costs nothing. Rerun it any time with `hloop tour`, or jump to a step with `hloop tour --step 5`.",
+			t.say("hloop runs an AI coding agent (Antigravity `agy`, Claude Code, Codex, Gemini CLI, ...) in a loop on your project, while it keeps the plan, the rules and the checks. Your harness is the worker; hloop is the supervisor.",
+				"What this tour does: it creates a throwaway demo project ('greeter') in a temporary folder and walks you through real hloop commands step by step—creating tasks, setting gates, running a loop with a built-in fake agent (no AI cost), and inspecting reports. It uses isolated temporary settings so it never touches your real projects or config.",
+				"Looking to configure your real machine instead? Run `hloop setup` after the tour to pick your default harness, model tier, and agents. You can rerun this tour any time (`hloop tour`) or jump to a step (`hloop tour --step 5`).",
 				"Demo project: "+t.dir)
 			t.git("init", "-q")
-			_ = os.WriteFile(filepath.Join(t.dir, "README.md"), []byte("# Greeter\n\nA tiny demo project for the hloop tour.\n"), 0o644)
+			_ = os.WriteFile(filepath.Join(t.dir, "README.md"), []byte("# Greeter\n\nA tiny demo project for the hloop tour.\n"), 0o600)
 			t.git("add", "-A")
 			t.git("commit", "-q", "-m", "initial commit")
 		}},
@@ -244,24 +245,30 @@ func tourSteps() []tourStep {
 			t.hl(2, "note", "focus on the README next")
 			t.say("Ideas never run until you promote them (`hloop idea promote I1`). Lessons are told to every agent turn; lessons an agent proposes wait for your approval.")
 		}},
-		{"More agents, your phone, and the schedule", func(t *tour) {
+		{"More agents, notifications, security, and the schedule", func(t *tour) {
 			t.say("Besides the builder you can add ready-made agents: reviewers run in their own session after each finished task and judge it against its criteria.")
 			t.hl(14, "agent", "catalog")
-			t.say("Your phone:\n" +
-				"  hloop notify setup telegram     two-way: alerts, answer blockers, /add tasks, /idea\n" +
-				"  hloop notify setup ntfy         one-way alerts\n" +
+			t.say("Notifications & remote control (see docs/NOTIFICATIONS.md):\n" +
+				"  hloop notify setup telegram     two-way chat: /help, /projects (tap to switch), /status, /tasks, /add, /idea\n" +
+				"  hloop notify setup ntfy         one-way push alerts\n" +
+				"  Slack, Discord, Microsoft Teams, and HMAC-SHA256 signed webhooks are also supported in notify.json.\n" +
+				"  Organizations can restrict channels with HLOOP_ALLOWED_CHANNELS and require TOTP 2FA (/unlock <code>) for high-impact remote commands.\n" +
+				"Security & sandboxing (see docs/CONFIGURATION.md):\n" +
+				"  hloop config set sandbox.mode docker|bwrap     isolate agent execution to the repo worktree\n" +
+				"  hloop config set guard.allowed_paths \"src/\"    restrict which paths agents may edit\n" +
 				"Running on its own:\n" +
-				"  hloop schedule install          cron / launchd / Task Scheduler\n" +
+				"  hloop schedule install                         cron / launchd / Task Scheduler\n" +
 				"The tour does not run these: they would change your real settings.")
 		}},
 		{"Your turn", func(t *tour) {
 			t.say("On a real project:\n"+
+				"  hloop setup                     pick your default harness (e.g. agy), model tier, and agents once\n"+
 				"  hloop init --ai                 (or: hloop adopt, for a project already under way)\n"+
 				"  hloop gate add test -- <your test command>\n"+
 				"  hloop spec -i \"<first feature>\"\n"+
 				"  hloop doctor\n"+
 				"  hloop run\n"+
-				"Read SECURITY.md (`hloop docs safety`) before leaving it unattended: harnesses run with their own approval prompts off, so use a VM, container or separate user.",
+				"Read SECURITY.md (`hloop docs safety`) before leaving it unattended: harnesses run with their own approval prompts off, so use sandbox mode, a VM, container, or separate user.",
 				"Reference: `hloop docs` (topics), `hloop docs find <word>`, `hloop help <command>`. This tour: `hloop tour` again any time.")
 		}},
 	}
