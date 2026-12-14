@@ -98,6 +98,9 @@ func (b *Bot) Listen(ctx context.Context) error {
 					s.Offset = next
 				}
 			})
+			if fresh, err := store.LoadGlobal(); err == nil && fresh.Telegram.ChatID != 0 {
+				b.G = fresh
+			}
 			b.HandleUpdate(ctx, u)
 		}
 	}
