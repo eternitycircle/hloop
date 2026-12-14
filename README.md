@@ -52,7 +52,8 @@ New to `hloop`? Run `hloop tour` for a guided walkthrough on a throwaway project
 | [Getting Started & Reference](docs/reference/01-overview.md) | Full 13-part reference (also built into the binary via `hloop docs`) |
 | [Configuration & Setup](docs/CONFIGURATION.md) | `hloop setup`, `hloop config`, sandbox isolation (`docker`/`bwrap`), path-scope guardrails, and audit logs |
 | [Harness Adapters](docs/ADAPTERS.md) | Supported harnesses (`agy`, Claude Code, Codex, etc.), model tiers, and adding custom CLIs |
-| [Notifications & Remote Control](docs/NOTIFICATIONS.md) | Slack, Discord, Microsoft Teams, signed webhooks, Telegram two-way bot, TOTP 2FA, and corporate channel policy |
+| [Notifications & Remote Control](docs/NOTIFICATIONS.md) | Slack, Discord, Microsoft Teams, signed webhooks, Telegram two-way bot, TOTP 2FA, RBAC, and corporate channel policy |
+| [Self-Hosted Multi-User Relay](docs/SELF_HOSTED_RELAY.md) | Run one shared workspace bot (`hloop relay`) for 2–3 developers or an entire organization |
 | [Security Model](SECURITY.md) | Threat model, trust fingerprinting, secret scrubbing, and hardening checklist |
 | [Installing](docs/INSTALL.md) | Release archives, checksums, and building from source |
 | [Migrating](docs/MIGRATING.md) | Upgrading from `antigravity-harness` or `harness-runner` |

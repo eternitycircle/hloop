@@ -1,0 +1,242 @@
+package notify
+
+import (
+	"bytes"
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+// RelayRequest is an inbound command routed from a shared workspace bot
+// (Slack/Discord/Teams) to a specific user's connected hloop instance.
+type RelayRequest struct {
+	ID      string `json:"id"`
+	UserID  string `json:"user_id"` // immutable identity key, e.g. "slack:U012AB3CD"
+	Channel string `json:"channel"` // "slack", "discord", "teams"
+	Text    string `json:"text"`
+}
+
+// RelayResponse is the reply returned by the user's hloop instance.
+type RelayResponse struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
+type pendingRelay struct {
+	req  RelayRequest
+	resp chan RelayResponse
+}
+
+// RelayServer is a lightweight, zero-dependency HTTP router that lets one
+// workspace bot serve multiple developers' separate hloop instances.
+// Each user's laptop connects outbound via long-poll (works behind NAT/firewalls)
+// and only ever receives messages addressed to their own immutable UserID.
+type RelayServer struct {
+	Token string // required Bearer token for authentication
+
+	mu      sync.Mutex
+	queues  map[string]chan pendingRelay
+	inFlight map[string]chan RelayResponse
+	seq     int64
+}
+
+func NewRelayServer(token string) *RelayServer {
+	return &RelayServer{
+		Token:    token,
+		queues:   make(map[string]chan pendingRelay),
+		inFlight: make(map[string]chan RelayResponse),
+	}
+}
+
+func (s *RelayServer) authOK(r *http.Request) bool {
+	if s.Token == "" {
+		return false
+	}
+	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return subtle.ConstantTimeCompare([]byte(got), []byte(s.Token)) == 1
+}
+
+func (s *RelayServer) queueFor(userID string) chan pendingRelay {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ch, ok := s.queues[userID]
+	if !ok {
+		ch = make(chan pendingRelay, 16)
+		s.queues[userID] = ch
+	}
+	return ch
+}
+
+// Handler returns the http.Handler for the relay server.
+// Routes:
+//   GET  /healthz             - health check
+//   POST /v1/inbound          - workspace bot posts a user command; waits for reply
+//   GET  /v1/poll?user=<id>   - developer's hloop long-polls for commands for <id>
+//   POST /v1/reply            - developer's hloop posts back the reply for a request ID
+func (s *RelayServer) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok\n"))
+	})
+	mux.HandleFunc("/v1/inbound", s.handleInbound)
+	mux.HandleFunc("/v1/poll", s.handlePoll)
+	mux.HandleFunc("/v1/reply", s.handleReply)
+	return mux
+}
+
+func (s *RelayServer) handleInbound(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost || !s.authOK(r) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	var req RelayRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&req); err != nil {
+		http.Error(w, "bad json", http.StatusBadRequest)
+		return
+	}
+	req.UserID = strings.TrimSpace(req.UserID)
+	if req.UserID == "" || strings.TrimSpace(req.Text) == "" {
+		http.Error(w, "user_id and text required", http.StatusBadRequest)
+		return
+	}
+	s.mu.Lock()
+	s.seq++
+	if req.ID == "" {
+		req.ID = fmt.Sprintf("r%d", s.seq)
+	}
+	respCh := make(chan RelayResponse, 1)
+	s.inFlight[req.ID] = respCh
+	s.mu.Unlock()
+
+	defer func() {
+		s.mu.Lock()
+		delete(s.inFlight, req.ID)
+		s.mu.Unlock()
+	}()
+
+	q := s.queueFor(req.UserID)
+	select {
+	case q <- pendingRelay{req: req, resp: respCh}:
+	default:
+		http.Error(w, "user queue full", http.StatusServiceUnavailable)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+	defer cancel()
+	select {
+	case rep := <-respCh:
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(rep)
+	case <-ctx.Done():
+		http.Error(w, "user hloop instance offline or timed out", http.StatusGatewayTimeout)
+	}
+}
+
+func (s *RelayServer) handlePoll(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet || !s.authOK(r) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	uid := strings.TrimSpace(r.URL.Query().Get("user"))
+	if uid == "" {
+		http.Error(w, "user query param required", http.StatusBadRequest)
+		return
+	}
+	q := s.queueFor(uid)
+	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+	defer cancel()
+	select {
+	case item := <-q:
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(item.req)
+	case <-ctx.Done():
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (s *RelayServer) handleReply(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost || !s.authOK(r) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	var rep RelayResponse
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&rep); err != nil {
+		http.Error(w, "bad json", http.StatusBadRequest)
+		return
+	}
+	s.mu.Lock()
+	ch, ok := s.inFlight[rep.ID]
+	s.mu.Unlock()
+	if !ok {
+		http.Error(w, "unknown or expired request id", http.StatusNotFound)
+		return
+	}
+	select {
+	case ch <- rep:
+	default:
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+// RelayClient connects a developer's local hloop instance outbound to a RelayServer
+// and executes incoming commands for UserID via handler.
+type RelayClient struct {
+	BaseURL string
+	Token   string
+	UserID  string
+	HTTP    *http.Client
+	Handler func(ctx context.Context, req RelayRequest) string
+}
+
+// PollOnce performs one long-poll cycle against the relay server.
+func (c *RelayClient) PollOnce(ctx context.Context) (bool, error) {
+	client := c.HTTP
+	if client == nil {
+		client = &http.Client{Timeout: 35 * time.Second}
+	}
+	u := fmt.Sprintf("%s/v1/poll?user=%s", strings.TrimRight(c.BaseURL, "/"), url.QueryEscape(c.UserID))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return false, err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.Token)
+	resp, err := client.Do(req)
+	if err != nil {
+		return false, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNoContent {
+		return false, nil
+	}
+	if resp.StatusCode != http.StatusOK {
+		return false, fmt.Errorf("relay poll HTTP %d", resp.StatusCode)
+	}
+	var rreq RelayRequest
+	if err := json.NewDecoder(resp.Body).Decode(&rreq); err != nil {
+		return false, err
+	}
+	replyText := c.Handler(ctx, rreq)
+	b, _ := json.Marshal(RelayResponse{ID: rreq.ID, Text: replyText})
+	postReq, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(c.BaseURL, "/")+"/v1/reply", bytes.NewReader(b))
+	if err != nil {
+		return true, err
+	}
+	postReq.Header.Set("Content-Type", "application/json")
+	postReq.Header.Set("Authorization", "Bearer "+c.Token)
+	postResp, err := client.Do(postReq)
+	if err != nil {
+		return true, err
+	}
+	defer postResp.Body.Close()
+	_, _ = io.Copy(io.Discard, postResp.Body)
+	return true, nil
+}

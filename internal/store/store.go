@@ -700,15 +700,34 @@ type TelegramCfg struct {
 }
 
 type SlackCfg struct {
-	WebhookURL string `json:"webhook_url,omitempty"`
+	WebhookURL  string `json:"webhook_url,omitempty"`
+	BotToken    string `json:"bot_token,omitempty"`     // xoxb-... (supports env:VAR)
+	AppToken    string `json:"app_token,omitempty"`     // xapp-... for Socket Mode (supports env:VAR)
+	ChannelID   string `json:"channel_id,omitempty"`    // target channel for alerts
+	OwnerUserID string `json:"owner_user_id,omitempty"` // immutable Slack Member ID (e.g. U012AB3CD)
 }
 
 type DiscordCfg struct {
-	WebhookURL string `json:"webhook_url,omitempty"`
+	WebhookURL  string `json:"webhook_url,omitempty"`
+	BotToken    string `json:"bot_token,omitempty"`     // supports env:VAR
+	ChannelID   string `json:"channel_id,omitempty"`    // target channel for alerts
+	OwnerUserID string `json:"owner_user_id,omitempty"` // immutable Discord Snowflake ID
 }
 
 type TeamsCfg struct {
-	WebhookURL string `json:"webhook_url,omitempty"`
+	WebhookURL  string `json:"webhook_url,omitempty"`
+	TenantID    string `json:"tenant_id,omitempty"`
+	ClientID    string `json:"client_id,omitempty"`
+	AccessToken string `json:"access_token,omitempty"`  // supports env:VAR
+	TeamID      string `json:"team_id,omitempty"`
+	ChannelID   string `json:"channel_id,omitempty"`
+	OwnerUserID string `json:"owner_user_id,omitempty"` // immutable Entra ID Object ID (oid)
+}
+
+type RelayCfg struct {
+	URL    string `json:"url,omitempty"`
+	Token  string `json:"token,omitempty"`   // shared bearer token (supports env:VAR)
+	UserID string `json:"user_id,omitempty"` // immutable identity key, e.g. slack:U012AB3CD
 }
 
 type WebhookCfg struct {
@@ -729,15 +748,17 @@ type NotifyPolicy struct {
 }
 
 type Global struct {
-	Ntfy      NtfyCfg      `json:"ntfy"`
-	Telegram  TelegramCfg  `json:"telegram"`
-	Slack     SlackCfg     `json:"slack,omitempty"`
-	Discord   DiscordCfg   `json:"discord,omitempty"`
-	Teams     TeamsCfg     `json:"teams,omitempty"`
-	Webhook   WebhookCfg   `json:"webhook,omitempty"`
-	TOTP      TOTPCfg      `json:"totp,omitempty"`
-	Policy    NotifyPolicy `json:"policy,omitempty"`
-	NoDesktop bool         `json:"no_desktop,omitempty"` // disable local desktop notifications
+	Ntfy      NtfyCfg           `json:"ntfy"`
+	Telegram  TelegramCfg       `json:"telegram"`
+	Slack     SlackCfg          `json:"slack,omitempty"`
+	Discord   DiscordCfg        `json:"discord,omitempty"`
+	Teams     TeamsCfg          `json:"teams,omitempty"`
+	Webhook   WebhookCfg        `json:"webhook,omitempty"`
+	Relay     RelayCfg          `json:"relay,omitempty"`
+	TOTP      TOTPCfg           `json:"totp,omitempty"`
+	Policy    NotifyPolicy      `json:"policy,omitempty"`
+	Roles     map[string]string `json:"roles,omitempty"` // "<channel>:<immutable-user-id>" -> viewer|approver|admin
+	NoDesktop bool              `json:"no_desktop,omitempty"`
 }
 
 // ResolveSecret expands "env:VAR_NAME" to os.Getenv("VAR_NAME") so secrets

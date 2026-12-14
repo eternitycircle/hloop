@@ -134,6 +134,8 @@ func cmdNotify(args []string) error {
 		return cmdNotifyTOTP(rest)
 	case "policy":
 		return cmdNotifyPolicy(rest)
+	case "role":
+		return cmdNotifyRole(rest)
 	case "listen":
 		g, _ := store.LoadGlobal()
 		if g.Telegram.Token == "" || g.Telegram.ChatID == 0 {
@@ -290,9 +292,93 @@ func printWebhookStatus(name, raw string) {
 func setupSimpleWebhook(kind string, args []string) error {
 	fs := newFS("notify setup " + kind)
 	rawURL := fs.String("url", "", "incoming webhook URL (or env:VAR_NAME)")
+	botMode := fs.Bool("bot", false, "configure bot token + immutable owner user ID (Slack/Discord)")
+	ssoMode := fs.Bool("sso", false, "configure Microsoft Entra ID Device Code SSO (Teams)")
+	botToken := fs.String("token", "", "bot token (or env:VAR_NAME)")
+	appToken := fs.String("app-token", "", "Slack Socket Mode app token xapp-... (or env:VAR_NAME)")
+	channelID := fs.String("channel", "", "target channel ID")
+	ownerID := fs.String("owner", "", "your immutable user ID (single-user lock by default)")
+	tenantID := fs.String("tenant", "common", "Microsoft Entra tenant ID (for Teams --sso)")
+	clientID := fs.String("client-id", "", "Microsoft Entra app client ID (for Teams --sso)")
 	if _, err := parseArgs(fs, args); err != nil {
 		return err
 	}
+
+	if *botMode && (kind == "slack" || kind == "discord") {
+		r := bufio.NewReader(os.Stdin)
+		if kind == "slack" {
+			fmt.Println("Create a Slack App with 1-click manifest (pre-configured for Socket Mode):")
+			fmt.Println("  " + notify.SlackManifestURL())
+			fmt.Println("(Or create one manually at https://api.slack.com/apps)")
+		} else {
+			fmt.Println("Create a Discord Bot at: https://discord.com/developers/applications")
+		}
+		tok := strings.TrimSpace(*botToken)
+		if tok == "" {
+			tok = prompt(r, "Bot token (or env:VAR_NAME)", "")
+		}
+		if tok == "" {
+			return fmt.Errorf("no bot token given")
+		}
+		owner := strings.TrimSpace(*ownerID)
+		if owner == "" {
+			owner = prompt(r, "Your immutable user ID (locks bot to you by default)", "")
+		}
+		ch := strings.TrimSpace(*channelID)
+		if ch == "" && kind == "slack" {
+			if chans, err := notify.SlackListChannels(context.Background(), nil, "", tok); err == nil && len(chans) > 0 {
+				fmt.Println("Available Slack channels:")
+				for _, c := range chans {
+					fmt.Printf("  %s  #%s\n", c.ID, c.Name)
+				}
+			}
+		}
+		if ch == "" {
+			ch = prompt(r, "Target channel ID (optional)", "")
+		}
+		g, _ := store.LoadGlobal()
+		if kind == "slack" {
+			g.Slack.BotToken = tok
+			g.Slack.AppToken = strings.TrimSpace(*appToken)
+			g.Slack.ChannelID = ch
+			g.Slack.OwnerUserID = owner
+		} else {
+			g.Discord.BotToken = tok
+			g.Discord.ChannelID = ch
+			g.Discord.OwnerUserID = owner
+		}
+		if err := store.SaveGlobal(g); err != nil {
+			return err
+		}
+		fmt.Printf("%s bot configured (locked to owner ID %q; use `hloop notify role` to grant team access).\n", kind, orNone(owner))
+		return nil
+	}
+
+	if *ssoMode && kind == "teams" {
+		r := bufio.NewReader(os.Stdin)
+		cid := strings.TrimSpace(*clientID)
+		if cid == "" {
+			cid = prompt(r, "Microsoft Entra App Client ID", "")
+		}
+		if cid == "" {
+			return fmt.Errorf("client-id is required for Teams --sso")
+		}
+		dc, err := notify.TeamsStartDeviceCode(context.Background(), nil, "", *tenantID, cid)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("\nOpen %s in your browser and enter code: %s\n\n", dc.VerificationURI, dc.UserCode)
+		g, _ := store.LoadGlobal()
+		g.Teams.TenantID = *tenantID
+		g.Teams.ClientID = cid
+		g.Teams.OwnerUserID = strings.TrimSpace(*ownerID)
+		if err := store.SaveGlobal(g); err != nil {
+			return err
+		}
+		fmt.Println("Teams Entra ID SSO settings saved. Set access_token / team_id / channel_id once signed in.")
+		return nil
+	}
+
 	u := strings.TrimSpace(*rawURL)
 	if u == "" {
 		r := bufio.NewReader(os.Stdin)
@@ -449,6 +535,53 @@ func cmdNotifyPolicy(args []string) error {
 		return nil
 	}
 	return fmt.Errorf("usage: hloop notify policy allow <ch1,ch2> | disable <ch1,ch2> | clear | show")
+}
+
+func cmdNotifyRole(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("usage: hloop notify role set <channel> <user-id> viewer|approver|admin | list | remove <channel> <user-id>")
+	}
+	g, _ := store.LoadGlobal()
+	switch args[0] {
+	case "list":
+		if len(g.Roles) == 0 {
+			fmt.Println("No additional roles configured (single-user lock: paired owner only).")
+			return nil
+		}
+		for k, v := range g.Roles {
+			fmt.Printf("  %-28s %s\n", k, v)
+		}
+		return nil
+	case "set":
+		if len(args) < 4 {
+			return fmt.Errorf("usage: hloop notify role set <slack|discord|teams> <immutable-user-id> <viewer|approver|admin>")
+		}
+		ch, uid, role := strings.ToLower(strings.TrimSpace(args[1])), strings.TrimSpace(args[2]), strings.ToLower(strings.TrimSpace(args[3]))
+		if !store.ValidRole(role) {
+			return fmt.Errorf("invalid role %q (use viewer, approver, or admin)", role)
+		}
+		if g.Roles == nil {
+			g.Roles = map[string]string{}
+		}
+		g.Roles[ch+":"+uid] = role
+		if err := store.SaveGlobal(g); err != nil {
+			return err
+		}
+		fmt.Printf("Set %s:%s -> %s\n", ch, uid, role)
+		return nil
+	case "remove":
+		if len(args) < 3 {
+			return fmt.Errorf("usage: hloop notify role remove <channel> <immutable-user-id>")
+		}
+		key := strings.ToLower(strings.TrimSpace(args[1])) + ":" + strings.TrimSpace(args[2])
+		delete(g.Roles, key)
+		if err := store.SaveGlobal(g); err != nil {
+			return err
+		}
+		fmt.Println("Removed role for:", key)
+		return nil
+	}
+	return fmt.Errorf("usage: hloop notify role set <channel> <user-id> viewer|approver|admin | list | remove <channel> <user-id>")
 }
 
 // ---------- schedule ----------
