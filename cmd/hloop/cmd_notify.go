@@ -355,11 +355,32 @@ func setupSimpleWebhook(kind string, args []string) error {
 	if *botMode && (kind == "slack" || kind == "discord") {
 		r := bufio.NewReader(os.Stdin)
 		if kind == "slack" {
-			fmt.Println("Create a Slack App with 1-click manifest (pre-configured for Socket Mode):")
-			fmt.Println("  " + notify.SlackManifestURL())
-			fmt.Println("(Or create one manually at https://api.slack.com/apps)")
+			fmt.Println("Slack Bot Setup Guide:")
+			fmt.Println("  1. Create a Slack App with 1-click manifest (pre-configured for Socket Mode):")
+			fmt.Println("     " + notify.SlackManifestURL())
+			fmt.Println("     (Or create one manually at https://api.slack.com/apps)")
+			fmt.Println("  2. Install the app to your workspace (OAuth & Permissions -> Install to Workspace)")
+			fmt.Println("     and copy the Bot User OAuth Token (xoxb-...).")
+			fmt.Println("  3. Invite the bot to your target channel in Slack with: /invite @<bot-name>")
+			fmt.Println()
+			fmt.Println("How to find your Slack IDs:")
+			fmt.Println("  - User ID: Click your profile picture -> Profile -> More (...) -> Copy member ID (e.g. U0123456789)")
+			fmt.Println("  - Channel ID: Right-click the channel -> View channel details -> copy Channel ID at the bottom (e.g. C0123456789)")
+			fmt.Println()
 		} else {
-			fmt.Println("Create a Discord Bot at: https://discord.com/developers/applications")
+			fmt.Println("Discord Bot Setup Guide:")
+			fmt.Println("  1. Create an application at https://discord.com/developers/applications")
+			fmt.Println("  2. Open the Bot tab -> click Reset Token to get your Bot Token.")
+			fmt.Println("  3. Under Bot -> Privileged Gateway Intents, enable Message Content Intent (required for / commands).")
+			fmt.Println("  4. Under OAuth2 -> URL Generator, select the 'bot' scope and permissions:")
+			fmt.Println("     View Channels, Read Message History, and Send Messages.")
+			fmt.Println("     Open the generated URL to invite the bot to your server.")
+			fmt.Println()
+			fmt.Println("How to find your Discord IDs:")
+			fmt.Println("  - Enable Developer Mode: Discord User Settings -> Advanced -> Developer Mode.")
+			fmt.Println("  - User ID: Right-click your profile/username -> Copy User ID (numeric).")
+			fmt.Println("  - Channel ID: Right-click the target channel (e.g. #general) -> Copy Channel ID (numeric, not the channel name).")
+			fmt.Println()
 		}
 		tok := strings.TrimSpace(*botToken)
 		if tok == "" {
@@ -382,7 +403,11 @@ func setupSimpleWebhook(kind string, args []string) error {
 			}
 		}
 		if ch == "" {
-			ch = prompt(r, "Target channel ID (optional)", "")
+			if kind == "discord" {
+				ch = prompt(r, "Target channel ID (numeric, e.g. 1234567890123456789)", "")
+			} else {
+				ch = prompt(r, "Target channel ID (optional, e.g. C0123456789)", "")
+			}
 		}
 		g, _ := store.LoadGlobal()
 		if kind == "slack" {
@@ -407,6 +432,19 @@ func setupSimpleWebhook(kind string, args []string) error {
 
 	if *ssoMode && kind == "teams" {
 		r := bufio.NewReader(os.Stdin)
+		fmt.Println("Microsoft Teams (Entra ID) Setup Guide:")
+		fmt.Println("  1. Register an app in Microsoft Entra ID:")
+		fmt.Println("     https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade")
+		fmt.Println("  2. Under Authentication, enable 'Allow public client flows' (required for device code login).")
+		fmt.Println("  3. Under API permissions, add delegated Microsoft Graph permissions:")
+		fmt.Println("     ChannelMessage.Read.All, ChannelMessage.Send, Team.ReadBasic.All, Channel.ReadBasic.All")
+		fmt.Println("  4. Copy the Application (client) ID from the app Overview page.")
+		fmt.Println()
+		fmt.Println("How to find your Teams IDs:")
+		fmt.Println("  - User ID: In Microsoft Entra ID -> Users -> select your user -> copy Object ID (UUID).")
+		fmt.Println("  - Team ID & Channel ID: In Teams, click '...' on the channel -> Get link to channel.")
+		fmt.Println("    'groupId' is the Team ID and the '19:...@thread.tacv2' segment is the Channel ID.")
+		fmt.Println()
 		cid := strings.TrimSpace(*clientID)
 		if cid == "" {
 			cid = prompt(r, "Microsoft Entra App Client ID", "")

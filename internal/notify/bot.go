@@ -151,9 +151,7 @@ func firstLine(s string) string {
 	return s
 }
 
-const helpText = `hloop Telegram commands
-
-Projects:
+const helpText = `Projects:
   /projects          List registered projects (tap a button to switch)
   /use <name>        Switch which project you are controlling
 
