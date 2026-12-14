@@ -1,0 +1,79 @@
+package notify
+
+import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha1" // #nosec G505 -- RFC 6238 TOTP standard uses HMAC-SHA1
+	"crypto/subtle"
+	"encoding/base32"
+	"encoding/binary"
+	"fmt"
+	"net/url"
+	"strings"
+	"time"
+)
+
+const totpPeriodSeconds = 30
+
+// GenerateTOTPSecret returns a random 160-bit Base32 secret (no padding)
+// suitable for authenticator apps (Google Authenticator, 1Password, Authy, etc.).
+func GenerateTOTPSecret() (string, error) {
+	b := make([]byte, 20)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b), nil
+}
+
+// TOTPURI returns an otpauth:// URI for importing into an authenticator app.
+func TOTPURI(account, secret string) string {
+	if account == "" {
+		account = "hloop"
+	}
+	return fmt.Sprintf("otpauth://totp/hloop:%s?secret=%s&issuer=hloop&algorithm=SHA1&digits=6&period=30",
+		url.PathEscape(account), url.QueryEscape(strings.ToUpper(strings.TrimSpace(secret))))
+}
+
+// TOTPCode computes the 6-digit RFC 6238 TOTP code for secret at time t.
+func TOTPCode(secret string, t time.Time) (string, error) {
+	norm := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(secret), " ", ""))
+	key, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(norm)
+	if err != nil {
+		// Retry with standard padding if the user supplied padded base32.
+		key, err = base32.StdEncoding.DecodeString(norm)
+		if err != nil {
+			return "", fmt.Errorf("invalid base32 TOTP secret: %w", err)
+		}
+	}
+	counter := uint64(t.Unix() / totpPeriodSeconds)
+	var buf [8]byte
+	binary.BigEndian.PutUint64(buf[:], counter)
+	mac := hmac.New(sha1.New, key)
+	_, _ = mac.Write(buf[:])
+	sum := mac.Sum(nil)
+	offset := sum[len(sum)-1] & 0x0f
+	code := (uint32(sum[offset]&0x7f)<<24 |
+		uint32(sum[offset+1])<<16 |
+		uint32(sum[offset+2])<<8 |
+		uint32(sum[offset+3])) % 1000000
+	return fmt.Sprintf("%06d", code), nil
+}
+
+// VerifyTOTP checks a 6-digit code against secret at time t, allowing ±1 step
+// (30 seconds) of clock skew using constant-time comparison.
+func VerifyTOTP(secret, code string, t time.Time) bool {
+	code = strings.TrimSpace(code)
+	if len(code) != 6 {
+		return false
+	}
+	for _, delta := range []time.Duration{-totpPeriodSeconds * time.Second, 0, totpPeriodSeconds * time.Second} {
+		want, err := TOTPCode(secret, t.Add(delta))
+		if err != nil {
+			return false
+		}
+		if subtle.ConstantTimeCompare([]byte(want), []byte(code)) == 1 {
+			return true
+		}
+	}
+	return false
+}

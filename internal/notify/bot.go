@@ -148,17 +148,35 @@ func firstLine(s string) string {
 	return s
 }
 
-const helpText = `hloop commands:
-/status  /tasks  /blockers  /decisions
-/add <task>  queue a new task
-/note <text>  steering note for the next turn
-/answer <B1> <text>  answer a blocker (or just reply to its alert)
-/decide <D1> <decision>  resolve an open decision
-/approve <T1|N1|L1|I1>  /discard <...>  proposed tasks, held notes, proposed lessons, ideas (approve = promote)
-/idea <text>  park an idea (never runs until promoted)
-/ideas  /lessons  /show <T1>  task details and criteria
-/run  /pause  /resume  /review
-/projects  /use <name>`
+const helpText = `hloop Telegram commands
+
+Projects:
+  /projects          List registered projects (tap a button to switch)
+  /use <name>        Switch which project you are controlling
+
+Inspect:
+  /status            Current loop state, active task, and quick actions
+  /tasks             List current, queued, and proposed tasks
+  /show [T1]         Show task details and acceptance criteria (default: current)
+  /blockers          List open blockers waiting on your answer
+  /decisions         List open architectural/product decisions
+  /ideas             List parked ideas (never run until promoted)
+  /lessons           List proposed and approved lessons
+
+Add & Triage:
+  /add <task>        Queue a new task (held for approval if remote_tasks=approve)
+  /idea <text>       Park an idea for later
+  /note <text>       Send a steering note for the agent's next turn
+  /answer <B1> <txt> Resolve a blocker (or just reply to its alert message)
+  /decide <D1> <txt> Resolve an open decision
+  /approve <ID>      Approve a proposed task (T#), note (N#), lesson (L#), or promote an idea (I#)
+  /discard <ID>      Discard a proposed task/note/lesson or drop an idea
+
+Control:
+  /run               Start a loop run now
+  /pause             Pause scheduled/active runs after the current turn
+  /resume            Resume a paused project
+  /review            Run an independent review agent`
 
 func splitCmd(text string) (string, string) {
 	parts := strings.SplitN(strings.TrimSpace(text), " ", 2)
@@ -216,21 +234,47 @@ func (b *Bot) Exec(ctx context.Context, text string, rr *store.MsgRef) Reply {
 	switch cmd {
 	case "/start", "/help":
 		return Reply{Text: helpText}
+	case "/unlock":
+		if !b.G.TOTP.Enabled {
+			return Reply{Text: "2FA (TOTP) is not enabled."}
+		}
+		sec := store.ResolveSecret(b.G.TOTP.Secret)
+		if !VerifyTOTP(sec, arg, b.Now()) {
+			_ = store.AppendAudit(store.Project{}, store.AuditEvent{
+				Actor: fmt.Sprintf("telegram:%d", b.G.Telegram.UserID), Action: "remote.unlock", Outcome: "denied",
+			})
+			return Reply{Text: "Invalid 2FA code. Usage: /unlock <6-digit-code>"}
+		}
+		mins := b.G.TOTP.WindowMinutes
+		if mins <= 0 {
+			mins = 15
+		}
+		until := b.Now().Add(time.Duration(mins) * time.Minute)
+		_ = store.UpdateTGState(func(s *store.TGState) { s.UnlockedUntil = &until })
+		_ = store.AppendAudit(store.Project{}, store.AuditEvent{
+			Actor: fmt.Sprintf("telegram:%d", b.G.Telegram.UserID), Action: "remote.unlock", Outcome: "ok",
+		})
+		return Reply{Text: fmt.Sprintf("Unlocked for %d minutes.", mins)}
 	case "/projects":
 		reg, _ := store.LoadRegistry()
 		cur := store.LoadTGState().Current
 		var sb strings.Builder
+		var rows [][]Button
 		for _, e := range reg {
 			mark := " "
 			if e.Name == cur {
 				mark = "*"
 			}
 			fmt.Fprintf(&sb, "%s %s\n", mark, e.Name)
+			if e.Name != cur && len(rows) < 8 {
+				rows = append(rows, []Button{{Text: "Use " + e.Name, Data: "use:" + e.Name}})
+			}
 		}
 		if sb.Len() == 0 {
 			return Reply{Text: "No projects registered."}
 		}
-		return Reply{Text: strings.TrimSpace(sb.String())}
+		sb.WriteString("\nSwitch projects with /use <name> or tap a button below.")
+		return Reply{Text: strings.TrimSpace(sb.String()), Rows: rows}
 	case "/use":
 		if _, err := store.Lookup(arg); err != nil {
 			return errReply(err)
@@ -247,6 +291,16 @@ func (b *Bot) Exec(ctx context.Context, text string, rr *store.MsgRef) Reply {
 	if err != nil {
 		return errReply(err)
 	}
+
+	if b.requiresTOTP(cmd) && !b.isUnlocked() {
+		_ = store.AppendAudit(p, store.AuditEvent{
+			Actor: fmt.Sprintf("telegram:%d", b.G.Telegram.UserID), Action: "remote." + strings.TrimPrefix(cmd, "/"), Project: name, Outcome: "denied", Detail: "2FA unlock required",
+		})
+		return Reply{Text: "2FA required. Send /unlock <6-digit-code> first."}
+	}
+	_ = store.AppendAudit(p, store.AuditEvent{
+		Actor: fmt.Sprintf("telegram:%d", b.G.Telegram.UserID), Action: "remote." + strings.TrimPrefix(cmd, "/"), Project: name, Target: truncate(arg, 80), Outcome: "ok",
+	})
 
 	switch cmd {
 	case "/status":
@@ -578,6 +632,22 @@ func (b *Bot) control(name string, p store.Project, what string) Reply {
 	return Reply{Text: "Unknown command."}
 }
 
+func (b *Bot) requiresTOTP(cmd string) bool {
+	if !b.G.TOTP.Enabled {
+		return false
+	}
+	switch cmd {
+	case "/run", "/pause", "/resume", "/review", "/approve", "/discard", "/decide", "/add", "/answer":
+		return true
+	}
+	return false
+}
+
+func (b *Bot) isUnlocked() bool {
+	st := store.LoadTGState()
+	return st.UnlockedUntil != nil && st.UnlockedUntil.After(b.Now())
+}
+
 // execCallback handles inline-button presses ("action:project[:ref]").
 func (b *Bot) execCallback(ctx context.Context, data string) Reply {
 	parts := strings.SplitN(data, ":", 3)
@@ -593,7 +663,16 @@ func (b *Bot) execCallback(ctx context.Context, data string) Reply {
 	if len(parts) == 3 {
 		ref = parts[2]
 	}
+	if b.G.TOTP.Enabled && (action == "approve" || action == "discard" || action == "run" || action == "pause" || action == "resume") && !b.isUnlocked() {
+		_ = store.AppendAudit(p, store.AuditEvent{
+			Actor: fmt.Sprintf("telegram:%d", b.G.Telegram.UserID), Action: "remote.cb." + action, Project: proj, Target: ref, Outcome: "denied", Detail: "2FA unlock required",
+		})
+		return Reply{Text: "2FA required. Send /unlock <6-digit-code> first."}
+	}
 	switch action {
+	case "use":
+		_ = store.UpdateTGState(func(s *store.TGState) { s.Current = proj })
+		return Reply{Text: "Now controlling " + proj}
 	case "status":
 		return Reply{Text: store.StatusText(p, proj, b.Now())}
 	case "approve", "discard":

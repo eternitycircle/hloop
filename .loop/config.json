@@ -11,8 +11,9 @@
   },
   "agents": {
     "builder": {
-      "adapter": "claude-code",
+      "adapter": "agy",
       "role": "builder",
+      "tier": "standard",
       "prompt": "prompts/builder.md",
       "mode": "write",
       "trigger": "every_turn",

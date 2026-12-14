@@ -1,20 +1,20 @@
 # Current state
 
 ## Where things stand
-- Branch `master`, working tree clean (only `.loop/` untracked, created by adoption). Origin is a local path.
-- Version 0.6.0 is complete and committed: ledger, gates, red/green, guardrail detectors, spec flow, docs pages, tour, releases and technical writer.
-- `go test ./...` passes on Linux (all packages ok; cmd/hloop takes about 50 s).
-- History: 5 commits (baseline 0.3.0, 0.4.0, 0.5.0, 0.6.0 and a docs commit).
+- Branch `feat/agy-and-hygiene` (branched from `main`, which tracks `origin/main`).
+- Version `0.6.0` is complete; `go.mod` and CI are aligned on Go 1.24 (D3 resolved); default branch `main` (D1) and real GitHub repo URLs (D2) are resolved.
+- `go vet ./...` passes; `go test ./...` passes on Linux (128 top-level tests; README.md updated).
+- Static scanners ran: `govulncheck` found 0 third-party vulnerabilities (stdlib only on Go 1.26.8); `gosec` found 97 items queued for triage as T8.
+- Built-in `agy` adapter updated with interactive mode (`-i {prompt}`) and model tiers (`--model`), verified end-to-end with `hloop adapter test agy` (PASS in 23s), and `.loop/config.json` `builder` switched to `agy`.
 
 ## Half-done / in flight
-- Nothing found: only the `master` branch exists, no uncommitted changes.
+- `feat/agy-and-hygiene` has uncommitted housekeeping and `agy` adapter updates ready to commit/PR.
+- Telegram bot setup (`hloop notify setup telegram`) is ready for interactive user pairing.
 
 ## Watch out for
-- README, install scripts and docs use the placeholder repo `OWNER/harness-loop`; `scripts/set-repo.sh` rewrites it.
-- CI triggers on branch `main` but this repo's branch is `master`; CI/release workflows have never run on GitHub.
-- CI uses Go 1.24 while go.mod says 1.22.
-- Only Claude Code is verified end to end; macOS/Windows runtime, Telegram and ntfy against real servers are untested (README).
-- Static scanners (govulncheck, gosec) have not been run.
+- CI/release workflows have not yet been exercised on GitHub.
+- Cursor, Devin, Muse, OpenClaw adapters and macOS/Windows runtime remain unverified.
+- Two `[[FILL]]` placeholders remain in `.loop/PRD.md` (success targets/metrics).
 
 ## Next step
-- Run `go vet ./...` and the static scanners, then decide the open questions in DECISIONS.md.
+- Complete Telegram pairing (`hloop notify setup telegram`), commit `feat/agy-and-hygiene`, then work on T8 (gosec triage) and T9 (unified setup/configuration command).

@@ -31,6 +31,7 @@ New here?  hloop tour          interactive walkthrough on a demo project (rerun 
 Reference: hloop docs [topic]  built-in documentation;  hloop help <command>
 
 Set up
+  hloop setup [--project]       configure default harness, model tier, and agents (global or per-project)
   hloop init [dir]              new project: questionnaire (or --ai interview) -> .loop/ files
   hloop adopt [dir]             existing project: scan the repo and have your harness write the .loop/ files
   hloop projects                list/add/remove registered projects
@@ -98,7 +99,7 @@ func main() {
 	}
 	name, args := os.Args[1], os.Args[2:]
 	cmds := map[string]func([]string) error{
-		"init": cmdInit, "adopt": cmdAdopt, "projects": cmdProjects, "doctor": cmdDoctor, "config": cmdConfig,
+		"setup": cmdSetup, "init": cmdInit, "adopt": cmdAdopt, "projects": cmdProjects, "doctor": cmdDoctor, "config": cmdConfig,
 		"run": cmdRun, "status": cmdStatus, "pause": cmdPause, "resume": cmdResume, "logs": cmdLogs,
 		"task": cmdTask, "blocker": cmdBlocker, "decision": cmdDecision, "note": cmdNote, "plan": cmdPlan,
 		"agent": cmdAgent, "review": cmdReview, "adapter": cmdAdapter,

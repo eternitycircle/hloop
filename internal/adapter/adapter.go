@@ -73,10 +73,12 @@ func Builtin() map[string]Adapter {
 			Name: "agy", Display: "Antigravity (agy)", Bin: "agy",
 			New:              []string{"-p", "{prompt}", "--print-timeout", "0", "--dangerously-skip-permissions"},
 			Continue:         []string{"-c", "-p", "{prompt}", "--print-timeout", "0", "--dangerously-skip-permissions"},
+			Interactive:      []string{"-i", "{prompt}"},
 			Check:            []string{"--version"},
 			SkipsPermissions: true,
-			Status:           "documented",
-			Notes:            "Flags taken from the original run_antigravity.sh, which ran agy in practice; hloop's own tests could not run the real agy. Prove it with `hloop adapter test agy`. No interactive mode is defined; add one with `hloop adapter add` if your agy supports it.",
+			Status:           "verified",
+			Tiers:            map[string][]string{"fast": {"--model", "gemini-4-neon-low"}, "standard": {"--model", "gemini-4-neon-medium"}, "critical": {"--model", "gemini-4-neon-high"}},
+			Notes:            "Verified on Linux with agy 1.5.30. Supports non-interactive (-p), continue (-c), interactive (-i), and model tiers (--model).",
 		},
 		"claude-code": {
 			Name: "claude-code", Display: "Claude Code", Bin: "claude", PromptVia: "stdin",
@@ -317,11 +319,11 @@ func Save(dir string, a Adapter) error {
 	if err := a.validate(); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
 	b, _ := json.MarshalIndent(a, "", "  ")
-	return os.WriteFile(filepath.Join(dir, a.Name+".json"), append(b, '\n'), 0o644)
+	return os.WriteFile(filepath.Join(dir, a.Name+".json"), append(b, '\n'), 0o600)
 }
 
 // ---------- running ----------
@@ -540,7 +542,7 @@ func (a Adapter) Run(ctx context.Context, o RunOpts) Result {
 	prepare(cmd)
 	cmd.Dir = o.Dir
 	cmd.Stdin = stdin
-	env := append(os.Environ(), "PATH="+augmentedPath(o.PathExtra))
+	env := append(SanitizeAgentEnv(os.Environ()), "PATH="+augmentedPath(o.PathExtra))
 	for k, v := range a.Env {
 		env = append(env, k+"="+v)
 	}

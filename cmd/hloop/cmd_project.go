@@ -137,7 +137,11 @@ func cmdInit(args []string) error {
 
 	ad := *adapterName
 	if ad == "" {
-		ad = scaffold.DetectAdapter()
+		if ud, err := store.LoadUserDefaults(); err == nil && ud.Adapter != "" {
+			ad = ud.Adapter
+		} else {
+			ad = scaffold.DetectAdapter()
+		}
 	}
 	if _, err := adapter.Load(ad, ""); err != nil {
 		return err

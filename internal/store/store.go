@@ -252,6 +252,16 @@ type Guards struct {
 	DependencyChange  string   `json:"dependency_change,omitempty"`  // a manifest or lock file changed (default notify)
 	MassDelete        string   `json:"mass_delete,omitempty"`        // many files deleted in one turn (default notify)
 	MassDeleteCount   int      `json:"mass_delete_count,omitempty"`  // default 10
+	AllowedPaths      []string `json:"allowed_paths,omitempty"`      // if non-empty, agent edits must match one of these globs/prefixes
+	DeniedPaths       []string `json:"denied_paths,omitempty"`       // agent edits matching any of these globs/prefixes trigger PathScope
+	PathScope         string   `json:"path_scope,omitempty"`         // block (default when paths set) | notify | off
+}
+
+// SandboxCfg isolates harness execution so the agent only sees the repo worktree.
+type SandboxCfg struct {
+	Mode    string `json:"mode,omitempty"`    // "" or "none" | "docker" | "bwrap"
+	Image   string `json:"image,omitempty"`   // container image for docker mode
+	Network string `json:"network,omitempty"` // "none" | "bridge" (default "")
 }
 
 func validGuardAction(s string) bool { return s == GuardBlock || s == GuardNotify || s == GuardOff }
@@ -271,6 +281,7 @@ type Config struct {
 	AutoResume   bool             `json:"auto_resume"`  // start a run right after a blocker is answered
 	CommitLedger bool             `json:"commit_ledger"`
 	PathExtra    []string         `json:"path_extra,omitempty"`
+	Sandbox      SandboxCfg       `json:"sandbox,omitempty"`
 
 	// Added in 0.4.0.
 	Gates  []Gate `json:"gates,omitempty"`
@@ -292,15 +303,85 @@ func DefaultLimits() Limits {
 	}
 }
 
+// UserDefaults holds global user-level defaults configured via `hloop setup`
+// and stored in <ConfigHome>/defaults.json.
+type UserDefaults struct {
+	Adapter string   `json:"adapter,omitempty"`
+	Tier    string   `json:"tier,omitempty"`   // fast | standard | critical
+	Agents  []string `json:"agents,omitempty"` // optional extra agents (e.g. "reviewer")
+}
+
+// LoadUserDefaults reads <ConfigHome>/defaults.json. A missing file returns
+// zero-value UserDefaults and a nil error.
+func LoadUserDefaults() (UserDefaults, error) {
+	var d UserDefaults
+	path := filepath.Join(ConfigHome(), "defaults.json")
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return d, nil
+	}
+	if err != nil {
+		return d, err
+	}
+	if err := json.Unmarshal(b, &d); err != nil {
+		return d, fmt.Errorf("parse %s: %w", path, err)
+	}
+	return d, nil
+}
+
+// SaveUserDefaults writes <ConfigHome>/defaults.json atomically with 0600 permissions.
+func SaveUserDefaults(d UserDefaults) error {
+	path := filepath.Join(ConfigHome(), "defaults.json")
+	b, err := json.MarshalIndent(d, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeAtomic(path, append(b, '\n'), 0o600)
+}
+
 func DefaultConfig(name, adapter string) Config {
+	ud, _ := LoadUserDefaults()
+	builder := Agent{
+		Adapter: adapter,
+		Role:    "builder",
+		Tier:    ud.Tier,
+		Prompt:  "prompts/builder.md",
+		Mode:    "write",
+		Trigger: "every_turn",
+		Session: "fresh",
+	}
+	agents := map[string]Agent{
+		"builder": builder,
+	}
+	pipeline := []string{"builder"}
+	for _, extra := range ud.Agents {
+		extra = strings.TrimSpace(extra)
+		if extra == "" || extra == "builder" {
+			continue
+		}
+		if _, exists := agents[extra]; exists {
+			continue
+		}
+		switch extra {
+		case "reviewer":
+			agents["reviewer"] = Agent{
+				Adapter: adapter,
+				Role:    "reviewer",
+				Tier:    ud.Tier,
+				Prompt:  "prompts/reviewer.md",
+				Mode:    "loop-only",
+				Trigger: "after_milestone",
+				Session: "fresh",
+			}
+			pipeline = append(pipeline, "reviewer")
+		}
+	}
 	return Config{
-		Version: 1,
-		Name:    name,
-		Limits:  DefaultLimits(),
-		Agents: map[string]Agent{
-			"builder": {Adapter: adapter, Role: "builder", Prompt: "prompts/builder.md", Mode: "write", Trigger: "every_turn", Session: "fresh"},
-		},
-		Pipeline:     []string{"builder"},
+		Version:      1,
+		Name:         name,
+		Limits:       DefaultLimits(),
+		Agents:       agents,
+		Pipeline:     pipeline,
 		Notify:       NotifyCfg{Events: []string{"blocker", "complete", "rate_limited", "error", "review", "digest", "check"}},
 		RemoteTasks:  "approve",
 		AutoResume:   true,
@@ -618,10 +699,88 @@ type TelegramCfg struct {
 	ChatID      int64  `json:"chat_id"`
 }
 
+type SlackCfg struct {
+	WebhookURL string `json:"webhook_url,omitempty"`
+}
+
+type DiscordCfg struct {
+	WebhookURL string `json:"webhook_url,omitempty"`
+}
+
+type TeamsCfg struct {
+	WebhookURL string `json:"webhook_url,omitempty"`
+}
+
+type WebhookCfg struct {
+	URL    string `json:"url,omitempty"`
+	Secret string `json:"secret,omitempty"` // optional HMAC-SHA256 signing secret (supports env:VAR)
+}
+
+type TOTPCfg struct {
+	Enabled       bool   `json:"enabled,omitempty"`
+	Secret        string `json:"secret,omitempty"`         // base32 secret (supports env:VAR)
+	WindowMinutes int    `json:"window_minutes,omitempty"` // unlock duration; default 15
+}
+
+// NotifyPolicy allows corporations or users to restrict which notification channels are permitted.
+type NotifyPolicy struct {
+	AllowedChannels  []string `json:"allowed_channels,omitempty"`  // if non-empty, only these channels may run
+	DisabledChannels []string `json:"disabled_channels,omitempty"` // explicitly blocked channels
+}
+
 type Global struct {
-	Ntfy      NtfyCfg     `json:"ntfy"`
-	Telegram  TelegramCfg `json:"telegram"`
-	NoDesktop bool        `json:"no_desktop,omitempty"` // disable local desktop notifications
+	Ntfy      NtfyCfg      `json:"ntfy"`
+	Telegram  TelegramCfg  `json:"telegram"`
+	Slack     SlackCfg     `json:"slack,omitempty"`
+	Discord   DiscordCfg   `json:"discord,omitempty"`
+	Teams     TeamsCfg     `json:"teams,omitempty"`
+	Webhook   WebhookCfg   `json:"webhook,omitempty"`
+	TOTP      TOTPCfg      `json:"totp,omitempty"`
+	Policy    NotifyPolicy `json:"policy,omitempty"`
+	NoDesktop bool         `json:"no_desktop,omitempty"` // disable local desktop notifications
+}
+
+// ResolveSecret expands "env:VAR_NAME" to os.Getenv("VAR_NAME") so secrets
+// never need to be stored in plaintext on disk.
+func ResolveSecret(val string) string {
+	val = strings.TrimSpace(val)
+	if strings.HasPrefix(val, "env:") {
+		return strings.TrimSpace(os.Getenv(strings.TrimPrefix(val, "env:")))
+	}
+	return val
+}
+
+// ChannelAllowed reports whether a notification channel (e.g. "slack", "teams",
+// "discord", "webhook", "telegram", "ntfy") is permitted by corporate policy.
+// HLOOP_ALLOWED_CHANNELS (comma-separated) overrides config for strict enforcement.
+func ChannelAllowed(g Global, ch string) bool {
+	ch = strings.ToLower(strings.TrimSpace(ch))
+	if envAllow := strings.TrimSpace(os.Getenv("HLOOP_ALLOWED_CHANNELS")); envAllow != "" {
+		for _, a := range strings.Split(envAllow, ",") {
+			if strings.EqualFold(strings.TrimSpace(a), ch) {
+				return true
+			}
+		}
+		return false
+	}
+	if len(g.Policy.AllowedChannels) > 0 {
+		ok := false
+		for _, a := range g.Policy.AllowedChannels {
+			if strings.EqualFold(strings.TrimSpace(a), ch) {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			return false
+		}
+	}
+	for _, d := range g.Policy.DisabledChannels {
+		if strings.EqualFold(strings.TrimSpace(d), ch) {
+			return false
+		}
+	}
+	return true
 }
 
 func globalPath() string { return filepath.Join(ConfigHome(), "notify.json") }
@@ -645,9 +804,10 @@ type MsgRef struct {
 
 // TGState is the bot's mutable state (kept apart from the secrets file).
 type TGState struct {
-	Offset   int64             `json:"offset"`
-	Current  string            `json:"current,omitempty"`
-	Messages map[string]MsgRef `json:"messages,omitempty"`
+	Offset        int64             `json:"offset"`
+	Current       string            `json:"current,omitempty"`
+	Messages      map[string]MsgRef `json:"messages,omitempty"`
+	UnlockedUntil *time.Time        `json:"unlocked_until,omitempty"`
 }
 
 func tgStatePath() string { return filepath.Join(ConfigHome(), "telegram-state.json") }
