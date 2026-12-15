@@ -591,6 +591,31 @@
         "T17 was finished without hloop's verification (marked done by hand, or before gates existed)",
         "T18 was finished without hloop's verification (marked done by hand, or before gates existed)"
       ]
+    },
+    {
+      "version": "0.8.2",
+      "date": "2026-12-15T21:17:49.886731791Z",
+      "commit": "de9c10eb35ce7362ba098ebd18681e5a093c5f6e",
+      "code_head": "aac9173a3179fc52ce8cee97eddbb694fda745e6",
+      "from": "0baa63e2c423b28c4f74c48b387b1bef6f01dc72",
+      "notes": "docs/releases/v0.8.2.md",
+      "docs": [
+        "CHANGELOG.md",
+        "README.md",
+        "docs/ADAPTERS.md",
+        "docs/CONFIGURATION.md",
+        "docs/DEVELOPER.md",
+        "docs/GETTING_STARTED.md",
+        "docs/README.md",
+        "docs/SELF_HOSTED_RELAY.md",
+        "docs/TROUBLESHOOTING.md",
+        "docs/reference/05-running.md",
+        "docs/reference/09-commands.md",
+        "docs/reference/11-troubleshooting.md",
+        "docs/reference/13-upgrading.md",
+        "docs/releases/v0.8.2.md"
+      ],
+      "tag": "v0.8.2"
     }
   ],
   "lessons": [
