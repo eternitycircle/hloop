@@ -90,13 +90,18 @@ func pathOverlaps(a, b string) bool {
 // is, contains, or is inside store.ConfigHome(). Warns on ~/.ssh, ~/.aws, ~/.gnupg.
 func ValidateSandboxMounts(mounts []string) (warnings []string, err error) {
 	cfgHome, _ := filepath.Abs(store.ConfigHome())
+	if resolved, rerr := filepath.EvalSymlinks(cfgHome); rerr == nil {
+		cfgHome = resolved
+	}
 	userHome, _ := os.UserHomeDir()
 	var sensitive []string
 	if userHome != "" {
-		sensitive = []string{
-			filepath.Join(userHome, ".ssh"),
-			filepath.Join(userHome, ".aws"),
-			filepath.Join(userHome, ".gnupg"),
+		for _, sub := range []string{".ssh", ".aws", ".gnupg"} {
+			p := filepath.Join(userHome, sub)
+			if resolved, rerr := filepath.EvalSymlinks(p); rerr == nil {
+				p = resolved
+			}
+			sensitive = append(sensitive, p)
 		}
 	}
 	for _, m := range mounts {
@@ -108,6 +113,9 @@ func ValidateSandboxMounts(mounts []string) (warnings []string, err error) {
 			return warnings, fmt.Errorf("sandbox mount %q does not exist: %w", hostPath, serr)
 		}
 		absHost, _ := filepath.Abs(hostPath)
+		if resolved, rerr := filepath.EvalSymlinks(absHost); rerr == nil {
+			absHost = resolved
+		}
 		if cfgHome != "" && pathOverlaps(absHost, cfgHome) {
 			return warnings, fmt.Errorf("sandbox mount %q overlaps hloop config home (%s) and is refused", hostPath, cfgHome)
 		}

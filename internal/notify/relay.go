@@ -121,6 +121,13 @@ func (s *RelayServer) recordAuthFailure(r *http.Request) {
 			kept = append(kept, t)
 		}
 	}
+	if len(s.authFails) > 1000 {
+		for k, v := range s.authFails {
+			if len(v) == 0 || !v[len(v)-1].After(cutoff) {
+				delete(s.authFails, k)
+			}
+		}
+	}
 	s.authFails[ip] = append(kept, now)
 }
 
@@ -244,6 +251,12 @@ func (s *RelayServer) handleInbound(w http.ResponseWriter, r *http.Request) {
 	if req.UserID == "" || strings.TrimSpace(req.Text) == "" {
 		http.Error(w, "user_id and text required", http.StatusBadRequest)
 		return
+	}
+	if len(s.UserTokens) > 0 {
+		if _, ok := s.UserTokens[req.UserID]; !ok {
+			http.Error(w, "unknown user", http.StatusNotFound)
+			return
+		}
 	}
 	reqID, err := newRelayRequestID()
 	if err != nil {

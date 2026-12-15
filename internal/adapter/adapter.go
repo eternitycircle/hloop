@@ -541,6 +541,11 @@ func (a Adapter) Run(ctx context.Context, o RunOpts) Result {
 		ctx, cancel = context.WithTimeout(ctx, o.Timeout)
 		defer cancel()
 	}
+	if o.Sandbox.Mode != "" && o.Sandbox.Mode != "none" {
+		if _, verr := ValidateSandboxMounts(o.Sandbox.Mounts); verr != nil {
+			return Result{Class: "error", ExitCode: -1, Err: verr}
+		}
+	}
 	bin, args = WrapSandbox(o.Sandbox, o.Dir, bin, args)
 	cmd := exec.CommandContext(ctx, bin, args...)
 	prepare(cmd)

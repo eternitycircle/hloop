@@ -53,15 +53,33 @@ func (p Project) readFingerprintedFiles() ([]fingerprintedFile, error) {
 	if _, err := os.Stat(p.Path(GuardrailsFile)); err == nil {
 		add(GuardrailsFile)
 	}
+	loopDir, _ := filepath.Abs(p.Dir())
+	if r, err := filepath.EvalSymlinks(loopDir); err == nil {
+		loopDir = r
+	}
 	for _, sub := range []string{"adapters", "prompts"} {
+		var walkErr error
 		_ = filepath.WalkDir(p.Path(sub), func(path string, d fs.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
+			if err != nil {
+				return nil
+			}
+			if d.Type()&fs.ModeSymlink != 0 {
+				resolved, rerr := filepath.EvalSymlinks(path)
+				if rerr != nil || (!strings.HasPrefix(resolved, loopDir+string(os.PathSeparator)) && resolved != loopDir) {
+					walkErr = os.ErrPermission
+					return walkErr
+				}
+			}
+			if !d.IsDir() {
 				if rel, e := filepath.Rel(p.Dir(), path); e == nil {
 					add(filepath.ToSlash(rel))
 				}
 			}
 			return nil
 		})
+		if walkErr != nil {
+			return nil, walkErr
+		}
 	}
 	sort.Strings(files)
 	var out []fingerprintedFile
