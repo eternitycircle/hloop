@@ -672,6 +672,28 @@ func cmdConfig(args []string) error {
 		default:
 			return fmt.Errorf("sandbox.skip_permissions must be true or false")
 		}
+	case "sandbox.env":
+		cfg.Sandbox.Env = nil
+		for _, e := range strings.Split(val, ",") {
+			if s := strings.TrimSpace(e); s != "" {
+				cfg.Sandbox.Env = append(cfg.Sandbox.Env, s)
+			}
+		}
+	case "sandbox.mounts":
+		var mounts []string
+		for _, m := range strings.Split(val, ",") {
+			if s := strings.TrimSpace(m); s != "" {
+				mounts = append(mounts, s)
+			}
+		}
+		warns, err := adapter.ValidateSandboxMounts(mounts)
+		if err != nil {
+			return err
+		}
+		for _, w := range warns {
+			fmt.Fprintf(os.Stderr, "warning: %s\n", w)
+		}
+		cfg.Sandbox.Mounts = mounts
 	case "path_extra":
 		cfg.PathExtra = nil
 		for _, e := range strings.Split(val, string(os.PathListSeparator)) {
@@ -820,7 +842,58 @@ func cmdDoctor(args []string) error {
 	if p.RunActive() {
 		ok("a run is active right now")
 	}
+	if cfg.Sandbox.Mode != "" && cfg.Sandbox.Mode != "none" {
+		runDoctorSandboxSelfTest(cfg.Sandbox, p.Root, ok, warn, fail)
+	}
 	return doctorResult(bad)
+}
+
+func runDoctorSandboxSelfTest(sb store.SandboxCfg, root string, ok, warn, fail func(string, ...any)) {
+	tool := sb.Mode
+	if _, err := exec.LookPath(tool); err != nil {
+		fail("sandbox (%s): %s is not installed or not on PATH (install %s or set sandbox.mode none)", sb.Mode, tool, tool)
+		return
+	}
+	if warns, err := adapter.ValidateSandboxMounts(sb.Mounts); err != nil {
+		fail("sandbox (%s) mounts: %v", sb.Mode, err)
+		return
+	} else {
+		for _, w := range warns {
+			warn("sandbox (%s): %s", sb.Mode, w)
+		}
+	}
+	tp := store.TrustPath()
+	// Self-test script: (a) runs, (b) trust store not visible, (c) write outside workspace fails, (d) non-root on Unix.
+	script := fmt.Sprintf(
+		`echo "RUN=ok"; `+
+			`if [ -e %q ]; then echo "TRUST=exposed"; else echo "TRUST=hidden"; fi; `+
+			`if touch /etc/hloop-sandbox-probe 2>/dev/null; then rm -f /etc/hloop-sandbox-probe; echo "WRITE_OUTSIDE=allowed"; else echo "WRITE_OUTSIDE=blocked"; fi; `+
+			`echo "UID=$(id -u 2>/dev/null || echo unknown)"`,
+		tp,
+	)
+	bin, args := adapter.WrapSandbox(sb, root, "sh", []string{"-c", script})
+	out, err := exec.Command(bin, args...).CombinedOutput()
+	s := string(out)
+	if err != nil || !strings.Contains(s, "RUN=ok") {
+		fail("sandbox (%s) self-test: failed to execute (%v) — check %s permissions/image", sb.Mode, err, tool)
+		return
+	}
+	ok("sandbox (%s): executes commands", sb.Mode)
+	if strings.Contains(s, "TRUST=hidden") {
+		ok("sandbox (%s): trust store is not visible inside sandbox", sb.Mode)
+	} else {
+		fail("sandbox (%s): trust store (%s) is visible inside sandbox — remove overlapping mounts", sb.Mode, tp)
+	}
+	if strings.Contains(s, "WRITE_OUTSIDE=blocked") {
+		ok("sandbox (%s): writes outside workspace are blocked", sb.Mode)
+	} else {
+		fail("sandbox (%s): writes outside workspace succeeded — ensure read-only rootfs is active", sb.Mode)
+	}
+	if strings.Contains(s, "UID=0\n") || strings.HasSuffix(strings.TrimSpace(s), "UID=0") {
+		fail("sandbox (%s): running as uid 0 (root) — ensure --user mapping is active", sb.Mode)
+	} else {
+		ok("sandbox (%s): running as non-root user", sb.Mode)
+	}
 }
 
 func countProposedLessons(p store.Project) int {

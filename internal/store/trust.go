@@ -23,6 +23,9 @@ const GuardrailsFile = "GUARDRAILS.md"
 
 func trustPath() string { return filepath.Join(ConfigHome(), "trust.json") }
 
+// TrustPath returns the path to the host trust store file (used by doctor sandbox self-tests).
+func TrustPath() string { return trustPath() }
+
 func trustKey(root string) string {
 	if r, err := filepath.EvalSymlinks(root); err == nil {
 		root = r
