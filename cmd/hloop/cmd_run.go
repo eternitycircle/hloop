@@ -42,13 +42,30 @@ func cmdRun(args []string) error {
 	var p store.Project
 	if len(pos) > 0 {
 		promptTask := strings.TrimSpace(strings.Join(pos, " "))
-		targetDir := *dir
-		if targetDir == "" {
-			targetDir, _ = os.Getwd()
-		}
-		abs, _ := filepath.Abs(targetDir)
-		p = store.Project{Root: abs}
-		if !p.Exists() {
+		// Try loading an existing project first (handles -C <registered-name> and enforces trust).
+		if existing, _, lerr := loadProject(*dir); lerr == nil {
+			if err := existing.RequireTrust(); err != nil {
+				return err
+			}
+			p = existing
+		} else {
+			targetDir := *dir
+			if targetDir == "" {
+				var gerr error
+				targetDir, gerr = os.Getwd()
+				if gerr != nil {
+					return gerr
+				}
+			}
+			abs, aerr := filepath.Abs(targetDir)
+			if aerr != nil {
+				return aerr
+			}
+			p = store.Project{Root: abs}
+			if p.Exists() {
+				// Exists but loadProject failed (e.g. untrusted or invalid config): do not bypass.
+				return lerr
+			}
 			ad := ""
 			if ud, uerr := store.LoadUserDefaults(); uerr == nil && ud.Adapter != "" {
 				ad = ud.Adapter
@@ -64,10 +81,14 @@ func cmdRun(args []string) error {
 			if gate, ok := scaffold.DetectTestGate(abs); ok {
 				if cfg, lerr := p.LoadConfig(); lerr == nil {
 					cfg.Gates = append(cfg.Gates, gate)
-					_ = p.SaveConfig(cfg)
+					if serr := p.SaveConfig(cfg); serr != nil {
+						return serr
+					}
 				}
 			}
-			_, _ = store.Register(ans.Name, abs)
+			if _, rerr := store.Register(ans.Name, abs); rerr != nil {
+				return rerr
+			}
 			if terr := p.Trust(); terr != nil {
 				return terr
 			}
@@ -76,7 +97,9 @@ func cmdRun(args []string) error {
 					cur := strings.TrimSpace(string(br))
 					if cur == "main" || cur == "master" {
 						branch := "hloop/quick-" + time.Now().Format("20060102-150405")
-						_ = exec.Command("git", "-C", abs, "checkout", "-b", branch).Run()
+						if out, cerr := exec.Command("git", "-C", abs, "checkout", "-b", branch).CombinedOutput(); cerr != nil {
+							return fmt.Errorf("create throwaway branch %s: %v: %s", branch, cerr, strings.TrimSpace(string(out)))
+						}
 						fmt.Printf("Created throwaway branch %s\n", branch)
 					}
 				}

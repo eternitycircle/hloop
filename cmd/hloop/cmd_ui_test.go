@@ -26,8 +26,10 @@ func TestUIHandlerRendersKanbanAndEscapesHTML(t *testing.T) {
 	})
 
 	h := uiHandler(p, "proj")
+	req1 := httptest.NewRequest(http.MethodGet, "/", nil)
+	req1.Host = "127.0.0.1:8788"
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/", nil))
+	h.ServeHTTP(rr, req1)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rr.Code)
 	}
@@ -39,8 +41,10 @@ func TestUIHandlerRendersKanbanAndEscapesHTML(t *testing.T) {
 		t.Fatalf("expected escaped task title in UI HTML")
 	}
 
+	req2 := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	req2.Host = "127.0.0.1:8788"
 	rr2 := httptest.NewRecorder()
-	h.ServeHTTP(rr2, httptest.NewRequest(http.MethodGet, "/api/status", nil))
+	h.ServeHTTP(rr2, req2)
 	if rr2.Code != http.StatusOK || !strings.Contains(rr2.Body.String(), `"project":"proj"`) {
 		t.Fatalf("unexpected /api/status response: %d %s", rr2.Code, rr2.Body.String())
 	}

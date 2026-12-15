@@ -34,8 +34,24 @@ func CreateWorktree(repoRoot, taskID string) (wtPath, branch string, err error) 
 }
 
 // RemoveWorktree removes an isolated git worktree created by CreateWorktree.
+// Refuses paths outside <repoRoot>/.loop/worktrees/ or starting with '-'.
 func RemoveWorktree(repoRoot, wtPath string) error {
-	out, err := exec.Command("git", "-C", repoRoot, "worktree", "remove", "--force", wtPath).CombinedOutput()
+	if strings.HasPrefix(strings.TrimSpace(wtPath), "-") {
+		return fmt.Errorf("invalid worktree path %q", wtPath)
+	}
+	base, err := filepath.Abs(filepath.Join(repoRoot, store.DirName, "worktrees"))
+	if err != nil {
+		return err
+	}
+	absWT, err := filepath.Abs(wtPath)
+	if err != nil {
+		return err
+	}
+	sep := string(os.PathSeparator)
+	if !strings.HasPrefix(absWT, base+sep) {
+		return fmt.Errorf("refusing to remove worktree outside %s: %s", base, absWT)
+	}
+	out, err := exec.Command("git", "-C", repoRoot, "worktree", "remove", "--force", "--", absWT).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("git worktree remove: %v: %s", err, strings.TrimSpace(string(out)))
 	}

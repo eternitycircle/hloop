@@ -720,6 +720,11 @@ func cmdDoctor(args []string) error {
 	if _, err := parseArgs(fs, args); err != nil {
 		return err
 	}
+	if *fix {
+		if err := humanOnly("modify configuration with doctor --fix"); err != nil {
+			return err
+		}
+	}
 	bad := 0
 	ok := func(f string, a ...any) { fmt.Printf("  ok    %s\n", fmt.Sprintf(f, a...)) }
 	warn := func(f string, a ...any) { fmt.Printf("  warn  %s\n", fmt.Sprintf(f, a...)) }
