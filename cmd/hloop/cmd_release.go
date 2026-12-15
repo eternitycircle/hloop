@@ -22,8 +22,9 @@ const releaseUsage = `usage:
   hloop release notes [VERSION]                       print a release's notes (default: the latest)
 
 Options: --allow-pending (release what is done), --no-checks (skip the gate run),
---no-commit, --tag (annotated git tag vVERSION, never pushed), -i (work with the writer interactively),
---adapter NAME (use another harness for the writer)`
+--no-commit, --no-branch (commit on main/master instead of creating release/vVERSION),
+--tag (annotated git tag vVERSION, never pushed; skipped on a release branch until merged),
+-i (work with the writer interactively), --adapter NAME (use another harness for the writer)`
 
 func cmdRelease(args []string) error {
 	if len(args) > 0 {
@@ -44,6 +45,7 @@ func cmdRelease(args []string) error {
 	allowPending := fs.Bool("allow-pending", false, "release even though some tasks are not finished")
 	noChecks := fs.Bool("no-checks", false, "do not run the gates first")
 	noCommit := fs.Bool("no-commit", false, "leave the documents uncommitted for you to review")
+	noBranch := fs.Bool("no-branch", false, "commit on the current branch instead of creating release/vVERSION when on main/master")
 	tag := fs.Bool("tag", false, "create an annotated git tag vVERSION (never pushed)")
 	interactive := fs.Bool("i", false, "work with the writer in an interactive session")
 	adapterName := fs.String("adapter", "", "harness for the writer")
@@ -137,6 +139,22 @@ func cmdRelease(args []string) error {
 		}
 	}
 
+	// Create a release branch by default when running on main/master so protected branches stay PR-only.
+	var releaseBranch, baseBranch string
+	if !*noCommit && !*noBranch && engine.IsGitRepo(p.Root) {
+		if br, berr := store.GitCommand(p.Root, "rev-parse", "--abbrev-ref", "HEAD").Output(); berr == nil {
+			cur := strings.TrimSpace(string(br))
+			if cur == "main" || cur == "master" {
+				baseBranch = cur
+				releaseBranch = "release/v" + version
+				if out, cerr := store.GitCommand(p.Root, "checkout", "-b", releaseBranch).CombinedOutput(); cerr != nil {
+					return fmt.Errorf("create release branch %s: %v: %s", releaseBranch, cerr, strings.TrimSpace(string(out)))
+				}
+				fmt.Printf("\nSwitched to release branch %s (keeps %s clean for PR merge).\n", releaseBranch, baseBranch)
+			}
+		}
+	}
+
 	// the writer
 	briefRel := filepath.ToSlash(filepath.Join("release", "brief-v"+version+".md"))
 	keep := p.PreserveTrust()
@@ -209,12 +227,16 @@ func cmdRelease(args []string) error {
 		}
 		fmt.Printf("\nCommitted the documents (%s).\n", shortHash(commit))
 		if *tag {
-			t, err := engine.TagRelease(p, version)
-			if err != nil {
-				return err
+			if releaseBranch != "" {
+				fmt.Printf("Skipping local tag v%s on release branch %s; tag %s after merging the PR.\n", version, releaseBranch, baseBranch)
+			} else {
+				t, err := engine.TagRelease(p, version)
+				if err != nil {
+					return err
+				}
+				rel.Tag = t
+				fmt.Printf("Tagged %s (not pushed: `git push origin %s` when you are ready).\n", t, t)
 			}
-			rel.Tag = t
-			fmt.Printf("Tagged %s (not pushed: `git push origin %s` when you are ready).\n", t, t)
 		}
 	}
 	rel.Commit = commit
@@ -233,6 +255,12 @@ func cmdRelease(args []string) error {
 		fmt.Println("\nSome documents have questions only you can answer ([[FILL: ...]]). Search for [[FILL and fill them in.")
 	}
 	fmt.Printf("\nReleased v%s. Notes: %s\n", version, filepath.Join(p.Root, filepath.FromSlash(rp.Notes)))
+	if releaseBranch != "" {
+		fmt.Printf("\nNext steps (protected %s workflow):\n", baseBranch)
+		fmt.Printf("  1. git push -u origin %s\n", releaseBranch)
+		fmt.Printf("  2. Open a PR into %s and merge it\n", baseBranch)
+		fmt.Printf("  3. git checkout %s && git pull && git tag -a v%s -m \"Release v%s\" && git push origin v%s\n", baseBranch, version, version, version)
+	}
 	if hasEvent(cfg, "complete") {
 		notify.NewDispatcher(os.Stderr).Send(notify.Event{Kind: notify.KindComplete, Title: fmt.Sprintf("%s: v%s released", cfg.Name, version),
 			Body: fmt.Sprintf("%d task(s). Release notes and docs written (%d files).", len(rp.Tasks), len(rc.Changed)), Project: projectName(p, cfg)})
