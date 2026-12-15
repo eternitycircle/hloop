@@ -841,6 +841,7 @@ type TGState struct {
 	UnlockedUntil     *time.Time        `json:"unlocked_until,omitempty"`
 	UnlockFails       int               `json:"unlock_fails,omitempty"`
 	UnlockLockedUntil *time.Time        `json:"unlock_locked_until,omitempty"`
+	LastTOTPStep      int64             `json:"last_totp_step,omitempty"`
 }
 
 func tgStatePath() string { return filepath.Join(ConfigHome(), "telegram-state.json") }
