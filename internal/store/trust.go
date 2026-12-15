@@ -2,11 +2,13 @@ package store
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 )
 
 // Trust: a project's .loop/ folder decides which programs hloop starts and
@@ -31,9 +33,15 @@ func trustKey(root string) string {
 	return filepath.Clean(root)
 }
 
-// FingerprintParts hashes each file in .loop/ that controls what gets
-// executed or what the agents are told to do, keyed by its path in .loop/.
-func (p Project) FingerprintParts() (map[string]string, error) {
+type fingerprintedFile struct {
+	rel    string
+	data   []byte
+	digest [32]byte
+}
+
+// readFingerprintedFiles reads each fingerprinted file in .loop/ exactly once,
+// returning them in sorted slash-path order.
+func (p Project) readFingerprintedFiles() ([]fingerprintedFile, error) {
 	var files []string
 	add := func(rel string) { files = append(files, rel) }
 	add(ConfigFile)
@@ -52,7 +60,8 @@ func (p Project) FingerprintParts() (map[string]string, error) {
 			return nil
 		})
 	}
-	out := map[string]string{}
+	sort.Strings(files)
+	var out []fingerprintedFile
 	for _, rel := range files {
 		b, err := os.ReadFile(p.Path(filepath.FromSlash(rel)))
 		if err != nil {
@@ -61,36 +70,71 @@ func (p Project) FingerprintParts() (map[string]string, error) {
 			}
 			continue
 		}
-		sum := sha256.Sum256(b)
-		out[rel] = hex.EncodeToString(sum[:])
+		out = append(out, fingerprintedFile{
+			rel:    rel,
+			data:   b,
+			digest: sha256.Sum256(b),
+		})
 	}
 	return out, nil
 }
 
-// Fingerprint combines the same files into one value. The formula is the one
-// 0.3.0 used, so projects approved by 0.3.0 stay approved after an upgrade.
+// FingerprintParts hashes each file in .loop/ that controls what gets
+// executed or what the agents are told to do, keyed by its path in .loop/.
+func (p Project) FingerprintParts() (map[string]string, error) {
+	files, err := p.readFingerprintedFiles()
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(files))
+	for _, f := range files {
+		out[f.rel] = hex.EncodeToString(f.digest[:])
+	}
+	return out, nil
+}
+
+func computeV2Fingerprint(files []fingerprintedFile) string {
+	h := sha256.New()
+	var lenBuf [8]byte
+	for _, f := range files {
+		binary.BigEndian.PutUint64(lenBuf[:], uint64(len(f.rel)))
+		h.Write(lenBuf[:])
+		h.Write([]byte(f.rel))
+		h.Write(f.digest[:])
+	}
+	return "v2:" + hex.EncodeToString(h.Sum(nil))
+}
+
+func computeLegacyFingerprint(files []fingerprintedFile) string {
+	h := sha256.New()
+	for _, f := range files {
+		h.Write([]byte(f.rel))
+		h.Write([]byte{0})
+		h.Write(f.data)
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// Fingerprint combines the fingerprinted files into a canonical length-prefixed
+// v2 digest ("v2:<hex>") derived from a single read of each file.
 func (p Project) Fingerprint() (string, error) {
-	parts, err := p.FingerprintParts()
+	files, err := p.readFingerprintedFiles()
 	if err != nil {
 		return "", err
 	}
-	var names []string
-	for k := range parts {
-		names = append(names, k)
+	return computeV2Fingerprint(files), nil
+}
+
+// legacyFingerprint computes the pre-v2 (0.3.0–0.7.0) fingerprint formula.
+// It exists only for migrating existing trust.json entries and can be removed
+// after v1.0.0.
+func (p Project) legacyFingerprint() (string, error) {
+	files, err := p.readFingerprintedFiles()
+	if err != nil {
+		return "", err
 	}
-	sort.Strings(names)
-	h := sha256.New()
-	for _, rel := range names {
-		b, err := os.ReadFile(p.Path(filepath.FromSlash(rel)))
-		if err != nil {
-			continue
-		}
-		h.Write([]byte(rel))
-		h.Write([]byte{0})
-		h.Write(b)
-		h.Write([]byte{0})
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return computeLegacyFingerprint(files), nil
 }
 
 // ChangedParts lists the fingerprinted files that differ between two
@@ -118,13 +162,36 @@ func loadTrust() map[string]string {
 }
 
 // IsTrusted reports whether the project's executable configuration is exactly
-// what a human last approved.
+// what a human last approved. Legacy bare-hex entries are transparently
+// upgraded to v2 on match.
 func (p Project) IsTrusted() bool {
-	fp, err := p.Fingerprint()
+	key := trustKey(p.Root)
+	stored := loadTrust()[key]
+	if stored == "" {
+		return false
+	}
+	files, err := p.readFingerprintedFiles()
 	if err != nil {
 		return false
 	}
-	return loadTrust()[trustKey(p.Root)] == fp
+	v2 := computeV2Fingerprint(files)
+	if strings.HasPrefix(stored, "v2:") {
+		return stored == v2
+	}
+	if len(stored) == 64 {
+		if stored == computeLegacyFingerprint(files) {
+			_ = withFileLock(trustPath()+".lock", func() error {
+				m := loadTrust()
+				if m[key] == stored {
+					m[key] = v2
+					return writeJSON(trustPath(), m, 0o600)
+				}
+				return nil
+			})
+			return true
+		}
+	}
+	return false
 }
 
 // HasTrustRecord reports whether the project was ever approved on this machine.
