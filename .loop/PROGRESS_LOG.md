@@ -32,6 +32,7 @@ The complete history of the loop, oldest first. Nothing is ever removed. PROGRES
 
 | Version | Date | Tasks | Release notes |
 |---|---|---|---|
+| v0.8.0 | 2026-12-14 | T15, T16, T17, T18 | docs/releases/v0.8.0.md |
 | v0.7.0 | 2026-12-14 | T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12, T13, T14 | docs/releases/v0.7.0.md |
 
 ## Timeline
@@ -84,6 +85,7 @@ The complete history of the loop, oldest first. Nothing is ever removed. PROGRES
 - 21:26 T16 finished: Parallel agents in isolated git worktrees and GitHub issue/PR integration (1468a56). Added isolated git worktree helpers and GitHub issue import / PR creation commands
 - 21:27 T17 finished: Lightweight local embedded web UI (hloop ui) (6dc1e56). Implemented lightweight zero-dependency local web UI (hloop ui)
 - 21:27 T18 finished: Cost/budget tracking and MCP server (hloop mcp serve) (a07d195). Implemented cost/budget tracking helpers and read-only stdio MCP server (hloop mcp serve)
+- 21:56 RELEASED v0.8.0: 4 task(s); notes in docs/releases/v0.8.0.md
 
 ## Decisions made
 - 2026-12-14 D1: Default branch name: main or master: Default branch is main (matches CI workflows and origin/main)
