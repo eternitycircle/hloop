@@ -82,6 +82,9 @@ Notifications & Remote Control
   hloop relay serve|connect|status              self-hosted multi-user relay for one shared workspace bot
 
 Other
+  hloop ui [--listen 127.0.0.1:8788]     local loopback-only Kanban web dashboard
+  hloop github import|pr                 import GitHub issues as tasks or open a PR via gh
+  hloop mcp serve                        read-only stdio MCP server (hloop_status, hloop_tasks)
   hloop trust [--show]          review and approve a project's loop configuration (needed after a clone/pull or if it changed)
   hloop skill install           let interactive Claude Code / Codex sessions drive hloop (writes an Agent Skill)
   hloop init --upgrade          add what a project made by an older hloop is missing
@@ -107,7 +110,7 @@ func main() {
 		"run": cmdRun, "status": cmdStatus, "pause": cmdPause, "resume": cmdResume, "logs": cmdLogs,
 		"task": cmdTask, "blocker": cmdBlocker, "decision": cmdDecision, "note": cmdNote, "plan": cmdPlan,
 		"agent": cmdAgent, "review": cmdReview, "adapter": cmdAdapter,
-		"notify": cmdNotify, "relay": cmdRelay, "schedule": cmdSchedule, "trust": cmdTrust,
+		"notify": cmdNotify, "relay": cmdRelay, "github": cmdGitHub, "ui": cmdUI, "mcp": cmdMCP, "schedule": cmdSchedule, "trust": cmdTrust,
 		"spec": cmdSpec, "gate": cmdGate, "idea": cmdIdea, "lesson": cmdLesson, "skill": cmdSkill,
 		"docs": cmdDocs, "tour": cmdTour, "help": cmdHelp, "__tour-agent": cmdTourAgent, "release": cmdRelease,
 	}

@@ -29,8 +29,15 @@ See [docs/INSTALL.md](docs/INSTALL.md) for checksums, offline installs, and PATH
 
 ## Quick Start
 
+**Zero-config (one command):**
 ```bash
-# 1. Configure your default harness, model tier, and agents once
+hloop run "fix the failing tests"
+```
+Auto-detects your harness and test gate (`go.mod`, `package.json`, `pyproject.toml`, `Cargo.toml`), initializes `.loop/`, creates a throwaway branch if on `main`/`master`, and runs the loop.
+
+**Full setup:**
+```bash
+# 1. Configure your default harness, model tier, sandbox, and agents once
 hloop setup
 
 # 2. Initialize a new project (or `hloop adopt` an existing repo)
@@ -40,6 +47,8 @@ hloop init
 hloop spec "add dark mode" -i
 hloop run
 ```
+
+Helpful local commands: `hloop doctor --fix` (auto-remediate setup issues), `hloop ui` (loopback Kanban dashboard on `127.0.0.1:8788`), `hloop github import|pr` (GitHub issues & PRs via `gh`), and `hloop mcp serve` (stdio MCP server).
 
 New to `hloop`? Run `hloop tour` for a guided walkthrough on a throwaway project, or `hloop docs` to read the built-in reference offline.
 

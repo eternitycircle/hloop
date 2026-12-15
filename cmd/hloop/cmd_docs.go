@@ -88,6 +88,7 @@ var helpTopics = map[string]string{
 	"run": "running", "status": "running", "pause": "running", "resume": "running", "logs": "running",
 	"schedule": "running", "projects": "running", "gate": "verification", "review": "verification",
 	"agent": "agents", "adapter": "agents", "skill": "agents", "notify": "phone", "relay": "phone", "config": "commands",
+	"github": "defining-work", "ui": "running", "mcp": "agents",
 	"tour": "overview", "docs": "overview", "files": "files", "release": "releases",
 }
 
@@ -149,12 +150,36 @@ Common keys:
   sandbox.image                container image for docker mode
   sandbox.network              none | bridge
   sandbox.skip_permissions     true | false (allow --dangerously-skip-permissions)
+  sandbox.env                  comma-separated env var names to pass into sandbox
+  sandbox.mounts               comma-separated /abs/path:ro|rw extra mounts
   guard.allowed_paths          comma-separated repo path prefixes/globs
   guard.denied_paths           comma-separated repo path prefixes/globs
   guard.path_scope             block | notify | off
   guard.protected_branches     comma-separated branch names
   guard.history_rewrite        block | notify | off
   remote_tasks                 approve | auto
+`,
+	"github": `hloop github - import GitHub issues or create pull requests via gh
+
+Usage:
+  hloop github import [--label <label>] [--limit 10] [-C <dir|name>]
+  hloop github pr [--draft] [--base main] [-C <dir|name>]
+
+Imported issues respect remote_tasks (held as proposed unless remote_tasks=auto).
+`,
+	"ui": `hloop ui - lightweight local loopback-only Kanban web dashboard
+
+Usage:
+  hloop ui [--listen 127.0.0.1:8788] [-C <dir|name>]
+
+Binds strictly to loopback addresses with DNS-rebinding protection and CSP headers.
+`,
+	"mcp": `hloop mcp - read-only stdio MCP server (JSON-RPC 2.0)
+
+Usage:
+  hloop mcp serve [-C <dir|name>]
+
+Exposes hloop_status and hloop_tasks tools to MCP-compatible IDEs and agents.
 `,
 }
 
