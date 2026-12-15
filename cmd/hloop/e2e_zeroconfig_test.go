@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -48,7 +49,16 @@ func TestDoctorFixAddsDetectedGate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out := runHloopSetupTest(t, dir, home, "doctor", "--fix")
+	// Run doctor --fix directly: on CI runners without a real harness (claude/agy)
+	// installed on PATH, doctor exits 1 for the missing harness even after fixing the gate.
+	cmd := exec.Command(binPath, "doctor", "--fix")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(),
+		"HLOOP_HOME="+home, "XDG_CONFIG_HOME="+home,
+		"HLOOP_AGENT=", "HLOOP_PROJECT=", "HLOOP_ROLE=",
+	)
+	outBytes, _ := cmd.CombinedOutput()
+	out := string(outBytes)
 	if !strings.Contains(out, "fixed: added detected test gate") {
 		t.Fatalf("expected doctor --fix to add test gate, got:\n%s", out)
 	}
