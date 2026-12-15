@@ -54,3 +54,9 @@ hloop config set guard.path_scope block     # block | notify | off
 
 ## Audit Logging
 Security-relevant actions (remote commands, 2FA unlocks, and denials) are appended as structured JSONL to `.loop/audit.jsonl` (or `~/.config/harness-loop/audit.jsonl`) with `0600` permissions.
+
+## Local Integrations & Helpers
+* **Local Web UI**: `hloop ui [--listen 127.0.0.1:8788]` serves a read-only Kanban dashboard and `/api/status` JSON strictly on loopback (with DNS-rebinding `Host` validation and CSP headers).
+* **GitHub Integration**: `hloop github import [--label <label>] [--limit 10]` imports open issues via `gh` (respecting `remote_tasks`: imported as `proposed` unless `remote_tasks` is `auto`, with deduplication); `hloop github pr [--draft] [--base main]` opens a PR.
+* **MCP Server**: `hloop mcp serve` exposes read-only `hloop_status` and `hloop_tasks` over stdio JSON-RPC 2.0.
+* **Worktrees & Budgets**: Isolated git worktree helpers (`internal/engine/worktree.go`) and cost/budget helpers (`store.ParseCostUSD`, `store.BudgetExceeded`) are available at the engine/store layer.
