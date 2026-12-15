@@ -707,6 +707,13 @@ func cmdConfig(args []string) error {
 			fmt.Fprintf(os.Stderr, "warning: %s\n", w)
 		}
 		cfg.Sandbox.Mounts = mounts
+	case "github.trusted_authors":
+		cfg.GitHub.TrustedAuthors = nil
+		for _, a := range strings.Split(val, ",") {
+			if s := strings.TrimSpace(a); s != "" {
+				cfg.GitHub.TrustedAuthors = append(cfg.GitHub.TrustedAuthors, s)
+			}
+		}
 	case "path_extra":
 		cfg.PathExtra = nil
 		for _, e := range strings.Split(val, string(os.PathListSeparator)) {

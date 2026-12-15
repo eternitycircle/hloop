@@ -40,6 +40,7 @@ Set up
 Run
   hloop run                     run the loop now (resumes where it stopped)
   hloop status [--all]          where things stand
+  hloop budget status|reset     inspect or reset tracked USD spend
   hloop pause | resume          stop or continue scheduled runs
   hloop logs [-f]               loop log (add --agent for the latest agent output)
   hloop schedule install        run automatically (cron / launchd / Task Scheduler)

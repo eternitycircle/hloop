@@ -133,7 +133,7 @@ Usage:
 	"relay": `hloop relay - self-hosted multi-user relay for one shared workspace bot
 
 Usage:
-  hloop relay serve [--listen 127.0.0.1:8787] [--token env:HLOOP_RELAY_TOKEN] [--users-file users.json] [--tls-cert cert.pem --tls-key key.pem]
+  hloop relay serve [--listen 127.0.0.1:8787] [--token env:HLOOP_RELAY_TOKEN] [--users-file users.json] [--tls-cert cert.pem --tls-key key.pem] [--trusted-proxy cidr,...]
   hloop relay connect --url <https://...> --token <tok|env:VAR> --user <slack:U...> [--allow-insecure-http] [--save=true]
   hloop relay status
 
@@ -158,6 +158,7 @@ Common keys:
   guard.allowed_paths          comma-separated repo path prefixes/globs
   guard.denied_paths           comma-separated repo path prefixes/globs
   guard.path_scope             block | notify | off
+  github.trusted_authors       comma-separated GitHub logins trusted by hloop github import
   guard.protected_branches     comma-separated branch names
   guard.history_rewrite        block | notify | off
   remote_tasks                 approve | auto
