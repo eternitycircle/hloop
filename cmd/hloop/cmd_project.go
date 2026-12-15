@@ -935,6 +935,31 @@ func runDoctorSandboxSelfTest(sb store.SandboxCfg, root string, ok, warn, fail f
 	} else {
 		ok("sandbox (%s): running as non-root user", sb.Mode)
 	}
+	if engine.IsGitRepo(root) {
+		gitScript := `if echo "# probe" >> .git/config 2>/dev/null; then echo "GIT_CFG=writable"; else echo "GIT_CFG=ro"; fi; ` +
+			`if touch .git/hooks/hloop-probe 2>/dev/null; then rm -f .git/hooks/hloop-probe; echo "GIT_HOOKS=writable"; else echo "GIT_HOOKS=ro"; fi; ` +
+			`if mv .git .git.bak 2>/dev/null; then mv .git.bak .git; echo "GIT_MV=allowed"; else echo "GIT_MV=blocked"; fi`
+		gbin, gargs := adapter.WrapSandbox(sb, root, "sh", []string{"-c", gitScript})
+		gout, _ := exec.Command(gbin, gargs...).CombinedOutput()
+		gs := string(gout)
+		if strings.Contains(gs, "GIT_CFG=ro") {
+			ok("sandbox (%s): .git/config is read-only inside sandbox", sb.Mode)
+		} else {
+			fail("sandbox (%s): .git/config is writable inside sandbox — ensure read-only overlay is active", sb.Mode)
+		}
+		if strings.Contains(gs, "GIT_HOOKS=ro") {
+			ok("sandbox (%s): .git/hooks is read-only inside sandbox", sb.Mode)
+		} else {
+			fail("sandbox (%s): .git/hooks is writable inside sandbox — ensure read-only overlay is active", sb.Mode)
+		}
+		if strings.Contains(gs, "GIT_MV=blocked") {
+			ok("sandbox (%s): renaming .git is blocked inside sandbox", sb.Mode)
+		} else {
+			fail("sandbox (%s): renaming .git succeeded inside sandbox — check read-only mount overlay", sb.Mode)
+		}
+	} else {
+		ok("sandbox (%s): skipped .git protection checks (not a git repository)", sb.Mode)
+	}
 }
 
 func countProposedLessons(p store.Project) int {

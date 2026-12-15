@@ -3,7 +3,6 @@ package engine
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -26,7 +25,7 @@ func CreateWorktree(repoRoot, taskID string) (wtPath, branch string, err error) 
 	}
 	wtPath = filepath.Join(base, id)
 	branch = "hloop/" + strings.ToLower(id)
-	out, err := exec.Command("git", "-C", repoRoot, "worktree", "add", "-b", branch, wtPath).CombinedOutput()
+	out, err := GitCommand(repoRoot, "worktree", "add", "-b", branch, wtPath).CombinedOutput()
 	if err != nil {
 		return "", "", fmt.Errorf("git worktree add: %v: %s", err, strings.TrimSpace(string(out)))
 	}
@@ -51,7 +50,7 @@ func RemoveWorktree(repoRoot, wtPath string) error {
 	if !strings.HasPrefix(absWT, base+sep) {
 		return fmt.Errorf("refusing to remove worktree outside %s: %s", base, absWT)
 	}
-	out, err := exec.Command("git", "-C", repoRoot, "worktree", "remove", "--force", "--", absWT).CombinedOutput()
+	out, err := GitCommand(repoRoot, "worktree", "remove", "--force", "--", absWT).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("git worktree remove: %v: %s", err, strings.TrimSpace(string(out)))
 	}

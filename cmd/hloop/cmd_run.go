@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"sort"
@@ -93,11 +92,11 @@ func cmdRun(args []string) error {
 				return terr
 			}
 			if engine.IsGitRepo(abs) {
-				if br, berr := exec.Command("git", "-C", abs, "rev-parse", "--abbrev-ref", "HEAD").Output(); berr == nil {
+				if br, berr := store.GitCommand(abs, "rev-parse", "--abbrev-ref", "HEAD").Output(); berr == nil {
 					cur := strings.TrimSpace(string(br))
 					if cur == "main" || cur == "master" {
 						branch := "hloop/quick-" + time.Now().Format("20060102-150405")
-						if out, cerr := exec.Command("git", "-C", abs, "checkout", "-b", branch).CombinedOutput(); cerr != nil {
+						if out, cerr := store.GitCommand(abs, "checkout", "-b", branch).CombinedOutput(); cerr != nil {
 							return fmt.Errorf("create throwaway branch %s: %v: %s", branch, cerr, strings.TrimSpace(string(out)))
 						}
 						fmt.Printf("Created throwaway branch %s\n", branch)

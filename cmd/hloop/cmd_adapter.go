@@ -528,7 +528,7 @@ func adapterTest(a adapter.Adapter, pathExtra []string, doContinue bool, timeout
 	}
 	defer os.RemoveAll(tmp)
 	if _, e := exec.LookPath("git"); e == nil {
-		c := exec.Command("git", "init", "-q")
+		c := store.GitCommand("", "init", "-q")
 		c.Dir = tmp
 		_ = c.Run()
 	}

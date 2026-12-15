@@ -132,7 +132,7 @@ func exportCommit(repo, commit string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	cmd := exec.Command("git", "archive", "--format=tar", commit)
+	cmd := GitCommand("", "archive", "--format=tar", commit)
 	cmd.Dir = top
 	var errb bytes.Buffer
 	cmd.Stderr = &errb

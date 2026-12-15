@@ -142,6 +142,56 @@ func allowedEnvNames(extra []string) []string {
 	return out
 }
 
+// resolveGitProtectedPaths returns extra rw dirs (for worktree/submodule .git
+// files) and ro overlay paths (<gitdir>/config, <gitdir>/hooks, plus common
+// dir equivalents) so sandboxed agents cannot plant fsmonitor/hooks/remotes.
+func resolveGitProtectedPaths(dir string) (extraRW []string, roOverlays []string) {
+	dotGit := filepath.Join(dir, ".git")
+	fi, err := os.Lstat(dotGit)
+	if err != nil {
+		return nil, nil
+	}
+	addOverlays := func(gdir string) {
+		roOverlays = append(roOverlays, filepath.Join(gdir, "config"), filepath.Join(gdir, "hooks"))
+	}
+	if fi.IsDir() {
+		extraRW = append(extraRW, dotGit)
+		addOverlays(dotGit)
+		return extraRW, roOverlays
+	}
+	// Worktree or submodule: .git is a file containing "gitdir: <path>".
+	b, err := os.ReadFile(dotGit)
+	if err != nil {
+		return nil, nil
+	}
+	line := strings.TrimSpace(string(b))
+	if !strings.HasPrefix(line, "gitdir:") {
+		return nil, nil
+	}
+	gdir := strings.TrimSpace(strings.TrimPrefix(line, "gitdir:"))
+	if !filepath.IsAbs(gdir) {
+		gdir = filepath.Join(dir, gdir)
+	}
+	gdir = filepath.Clean(gdir)
+	extraRW = append(extraRW, gdir)
+	roOverlays = append(roOverlays, dotGit)
+	addOverlays(gdir)
+	if cb, err := os.ReadFile(filepath.Join(gdir, "commondir")); err == nil {
+		cdir := strings.TrimSpace(string(cb))
+		if cdir != "" {
+			if !filepath.IsAbs(cdir) {
+				cdir = filepath.Join(gdir, cdir)
+			}
+			cdir = filepath.Clean(cdir)
+			if cdir != gdir {
+				extraRW = append(extraRW, cdir)
+				addOverlays(cdir)
+			}
+		}
+	}
+	return extraRW, roOverlays
+}
+
 // WrapSandbox wraps a harness command in a hardened container or namespace
 // sandbox when configured. Mode "" or "none" returns bin and args unchanged.
 func WrapSandbox(sb store.SandboxCfg, dir, bin string, args []string) (string, []string) {
@@ -151,6 +201,7 @@ func WrapSandbox(sb store.SandboxCfg, dir, bin string, args []string) (string, [
 		dir = absDir
 	}
 	envNames := allowedEnvNames(sb.Env)
+	gitExtraRW, gitRO := resolveGitProtectedPaths(dir)
 
 	switch mode {
 	case "docker":
@@ -171,6 +222,20 @@ func WrapSandbox(sb store.SandboxCfg, dir, bin string, args []string) (string, [
 			w = append(w, "--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()))
 		}
 		w = append(w, "-v", dir+":/workspace", "-w", "/workspace")
+		for _, rw := range gitExtraRW {
+			if _, serr := os.Stat(rw); serr == nil {
+				w = append(w, "-v", rw+":"+rw+":rw")
+			}
+		}
+		for _, ro := range gitRO {
+			if _, serr := os.Stat(ro); serr == nil {
+				containerPath := ro
+				if rel, rerr := filepath.Rel(dir, ro); rerr == nil && !strings.HasPrefix(rel, "..") {
+					containerPath = "/workspace/" + filepath.ToSlash(rel)
+				}
+				w = append(w, "-v", ro+":"+containerPath+":ro")
+			}
+		}
 		if hbin := strings.TrimSpace(os.Getenv("HLOOP_BIN")); hbin != "" && runtime.GOOS == "linux" {
 			if _, err := os.Stat(hbin); err == nil {
 				w = append(w, "-v", hbin+":/usr/local/bin/hloop:ro")
@@ -206,13 +271,21 @@ func WrapSandbox(sb store.SandboxCfg, dir, bin string, args []string) (string, [
 			"--tmpfs", "/tmp",
 			"--bind", dir, dir,
 			"--chdir", dir,
+		}
+		for _, rw := range gitExtraRW {
+			w = append(w, "--bind", rw, rw)
+		}
+		for _, ro := range gitRO {
+			w = append(w, "--ro-bind-try", ro, ro)
+		}
+		w = append(w,
 			"--new-session",
 			"--unshare-pid",
 			"--unshare-ipc",
 			"--unshare-uts",
 			"--die-with-parent",
 			"--clearenv",
-		}
+		)
 		if hbin := strings.TrimSpace(os.Getenv("HLOOP_BIN")); hbin != "" {
 			if _, err := os.Stat(hbin); err == nil {
 				w = append(w, "--ro-bind", hbin, hbin)

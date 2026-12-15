@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"hloop/internal/store"
 )
 
 // The tour is an interactive walkthrough on a throwaway demo project. It runs
@@ -93,8 +95,8 @@ func (t *tour) hl(maxLines int, args ...string) string {
 }
 
 func (t *tour) git(args ...string) {
-	cmd := exec.Command("git", args...)
-	cmd.Dir, cmd.Env = t.dir, t.env()
+	cmd := store.GitCommand(t.dir, args...)
+	cmd.Env = t.env()
 	out, err := cmd.CombinedOutput()
 	if !t.quiet {
 		fmt.Fprintf(t.out, "  $ git %s\n", quoteArgs(args))
