@@ -14,8 +14,12 @@ Unattended harnesses run with their own approval prompts **disabled**: anything 
 - **Planning agents are boxed in.** `loop-only` agents (reviewers, planners, spec writer, project definer) may change only `.loop/`; anything else is reverted and reported.
 - **"Done" is checked.** Gates and the red/green proof are run by hloop itself.
 - **Risky git actions and path scopes are enforced.** History rewrites stop the loop by default; commits on `main`, dependency changes and mass deletions notify you. Configure `guard.allowed_paths`, `guard.denied_paths`, and `guard.path_scope` (`block` / `notify`) to restrict where agents may edit.
-- **Optional sandboxing.** Set `sandbox.mode` to `docker` or `bwrap` (with `sandbox.network` `none` or `bridge`) via `hloop config set`.
-- **Remote control is locked down.** Slack, Discord, and Teams bots lock to your immutable platform User ID by default (with explicit `viewer`/`approver`/`admin` RBAC via `hloop notify role`). Optional RFC 6238 TOTP 2FA (`hloop notify totp setup`) gates high-impact commands behind `/unlock <code>`, corporate policies (`HLOOP_ALLOWED_CHANNELS` / `hloop notify policy`) restrict channels, `env:VAR` avoids plaintext secrets (and `HLOOP_*` secret env vars are stripped from agent subprocesses), and all remote commands are logged to `.loop/audit.jsonl`.
+- **Optional sandboxing.** Set `sandbox.mode` to `docker` or `bwrap` (with `sandbox.network` `none` or `bridge`) via `hloop config set`. Sandboxes mount `.git/config` and `.git/hooks` read-only, and host `git` calls disable `core.fsmonitor` and hooks.
+- **Remote control is locked down.** Slack, Discord, and Teams bots lock to your immutable platform User ID by default (with explicit `viewer`/`approver`/`admin` RBAC via `hloop notify role`). Optional RFC 6238 TOTP 2FA (`hloop notify totp setup`) gates high-impact commands behind `/unlock <code>`, corporate policies (`HLOOP_ALLOWED_CHANNELS` / `hloop notify policy`) restrict channels, `env:VAR` avoids plaintext secrets (and `HLOOP_*` secret env vars are stripped from agent subprocesses and verification gates), and all remote commands are logged to `.loop/audit.jsonl`.
+
+## What runs on the host
+
+Verification gates (including zero-config auto-detected test commands), host `git` commands, and `gh` (`hloop github import|pr`) run on the host outside the agent sandbox. For full isolation of test execution, run `hloop` itself inside a VM or container.
 
 ## What it cannot do
 

@@ -950,6 +950,9 @@ func runDoctorSandboxSelfTest(sb store.SandboxCfg, root string, ok, warn, fail f
 			warn("sandbox (%s): %s", sb.Mode, w)
 		}
 	}
+	if sb.Network != "none" {
+		warn("sandbox (%s): network is %q (not none); the agent can reach localhost services such as hloop ui or relay", sb.Mode, sb.Network)
+	}
 	tp := store.TrustPath()
 	// Self-test script: (a) runs, (b) trust store not visible, (c) write outside workspace fails, (d) non-root on Unix.
 	script := fmt.Sprintf(
