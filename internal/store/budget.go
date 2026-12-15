@@ -1,23 +1,55 @@
 package store
 
 import (
-	"regexp"
-	"strconv"
+	"encoding/json"
+	"strings"
 )
 
-var costPattern = regexp.MustCompile(`(?i)(?:total_cost_usd|cost)\s*[:=]\s*\$?([0-9]+(?:\.[0-9]+)?)`)
+// ParseStructuredCostUSD extracts a non-negative numeric cost from a harness's
+// structured JSON output using the adapter's declared jsonKey (for example
+// "total_cost_usd"). It never scrapes free-text prose: either the whole
+// trimmed output must be one JSON object, or its last non-empty line must be
+// one JSON object. If jsonKey is empty, it always returns (0, false).
+func ParseStructuredCostUSD(output, jsonKey string) (float64, bool) {
+	key := strings.TrimSpace(jsonKey)
+	if key == "" {
+		return 0, false
+	}
+	trimmed := strings.TrimSpace(output)
+	if trimmed == "" {
+		return 0, false
+	}
+	if v, ok := extractJSONFloat(trimmed, key); ok {
+		return v, true
+	}
+	lines := strings.Split(trimmed, "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+		return extractJSONFloat(line, key)
+	}
+	return 0, false
+}
 
-// ParseCostUSD extracts a reported USD cost from harness output if present.
-func ParseCostUSD(output string) (float64, bool) {
-	m := costPattern.FindStringSubmatch(output)
-	if len(m) < 2 {
+func extractJSONFloat(raw, key string) (float64, bool) {
+	if !strings.HasPrefix(raw, "{") || !strings.HasSuffix(raw, "}") {
 		return 0, false
 	}
-	v, err := strconv.ParseFloat(m[1], 64)
-	if err != nil || v < 0 {
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(raw), &obj); err != nil {
 		return 0, false
 	}
-	return v, true
+	val, ok := obj[key]
+	if !ok {
+		return 0, false
+	}
+	f, ok := val.(float64)
+	if !ok || f < 0 {
+		return 0, false
+	}
+	return f, true
 }
 
 // BudgetExceeded reports whether spentUSD has reached or exceeded maxBudgetUSD

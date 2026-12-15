@@ -541,6 +541,13 @@ func cmdConfig(args []string) error {
 			return fmt.Errorf("max_budget_usd must be a non-negative number")
 		}
 		cfg.Limits.MaxBudgetUSD = v
+		if v > 0 {
+			if b, ok := cfg.Agents["builder"]; ok {
+				if ad, lerr := adapter.Load(b.Adapter, p.Dir()); lerr == nil && ad.CostJSONKey == "" {
+					fmt.Fprintf(os.Stderr, "warning: max_budget_usd is NOT enforced for adapter %q (no structured cost_json_key); consider the harness's own budget flags via extra_args\n", ad.Name)
+				}
+			}
+		}
 	case "turn_pause_seconds":
 		n, err := atoi()
 		if err != nil {
@@ -887,6 +894,46 @@ func cmdDoctor(args []string) error {
 		runDoctorSandboxSelfTest(cfg.Sandbox, p.Root, ok, warn, fail)
 	}
 	return doctorResult(bad)
+}
+
+func cmdBudget(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("usage: hloop budget status | reset [-C <dir|name>]")
+	}
+	sub, rest := args[0], args[1:]
+	fs := newFS("budget " + sub)
+	dir := fs.String("C", "", "project directory or name")
+	if _, err := parseArgs(fs, rest); err != nil {
+		return err
+	}
+	p, cfg, err := loadProject(*dir)
+	if err != nil {
+		return err
+	}
+	switch sub {
+	case "status":
+		st := p.LoadState()
+		fmt.Printf("Spent: $%.4f", st.SpentUSD)
+		if cfg.Limits.MaxBudgetUSD > 0 {
+			fmt.Printf(" / $%.2f", cfg.Limits.MaxBudgetUSD)
+		}
+		fmt.Println()
+		return nil
+	case "reset":
+		if err := humanOnly("reset budget spend"); err != nil {
+			return err
+		}
+		prev := p.LoadState().SpentUSD
+		if err := p.UpdateState(func(s *store.State) { s.SpentUSD = 0 }); err != nil {
+			return err
+		}
+		_ = store.AppendAudit(p, store.AuditEvent{
+			Actor: "cli", Action: "budget.reset", Project: projectName(p, cfg), Outcome: "ok", Detail: fmt.Sprintf("reset from $%.4f", prev),
+		})
+		fmt.Printf("Budget spend reset (was $%.4f).\n", prev)
+		return nil
+	}
+	return fmt.Errorf("unknown budget subcommand %q (status or reset)", sub)
 }
 
 func runDoctorSandboxSelfTest(sb store.SandboxCfg, root string, ok, warn, fail func(string, ...any)) {

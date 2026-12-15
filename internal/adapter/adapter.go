@@ -39,6 +39,7 @@ type Adapter struct {
 	Env               map[string]string `json:"env,omitempty"`
 	SkipsPermissions  bool              `json:"skips_permissions,omitempty"` // true if unattended mode disables approval prompts
 	Status            string            `json:"status,omitempty"`            // verified | unverified (informational)
+	CostJSONKey       string            `json:"cost_json_key,omitempty"`     // optional JSON key for structured cost reporting (e.g. total_cost_usd)
 	Notes             string            `json:"notes,omitempty"`
 	// Tiers maps an agent's tier (fast, standard, critical) to extra arguments
 	// that select a model, e.g. {"fast": ["--model", "haiku"]}. A tier with no
