@@ -3,7 +3,7 @@
 
 The complete history of the loop, oldest first. Nothing is ever removed. PROGRESS.md shows only the current state and the latest finished tasks.
 
-**Totals:** 17 done, 0 in progress, 1 pending, 0 skipped, 0 awaiting approval. 0 blocker(s) raised, 0 review(s), 3 decision(s) recorded.
+**Totals:** 18 done, 0 in progress, 0 pending, 0 skipped, 0 awaiting approval. 0 blocker(s) raised, 0 review(s), 3 decision(s) recorded.
 
 ## Finished tasks
 
@@ -26,6 +26,7 @@ The complete history of the loop, oldest first. Nothing is ever removed. PROGRES
 | 15 | **T15** Zero-config mode (hloop run "<prompt>") and hloop doctor --fix | 2026-12-14 21:25 | 0a24ca1 | - | - |
 | 16 | **T16** Parallel agents in isolated git worktrees and GitHub issue/PR integration | 2026-12-14 21:26 | 1468a56 | - | - |
 | 17 | **T17** Lightweight local embedded web UI (hloop ui) | 2026-12-14 21:27 | 6dc1e56 | - | - |
+| 18 | **T18** Cost/budget tracking and MCP server (hloop mcp serve) | 2026-12-14 21:27 | a07d195 | - | - |
 
 ## Releases
 
@@ -82,6 +83,7 @@ The complete history of the loop, oldest first. Nothing is ever removed. PROGRES
 - 21:25 T15 finished: Zero-config mode (hloop run "<prompt>") and hloop doctor --fix (0a24ca1). Implemented zero-config hloop run "<prompt>" and hloop doctor --fix
 - 21:26 T16 finished: Parallel agents in isolated git worktrees and GitHub issue/PR integration (1468a56). Added isolated git worktree helpers and GitHub issue import / PR creation commands
 - 21:27 T17 finished: Lightweight local embedded web UI (hloop ui) (6dc1e56). Implemented lightweight zero-dependency local web UI (hloop ui)
+- 21:27 T18 finished: Cost/budget tracking and MCP server (hloop mcp serve) (a07d195). Implemented cost/budget tracking helpers and read-only stdio MCP server (hloop mcp serve)
 
 ## Decisions made
 - 2026-12-14 D1: Default branch name: main or master: Default branch is main (matches CI workflows and origin/main)

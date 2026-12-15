@@ -409,23 +409,28 @@
     {
       "id": "T18",
       "title": "Cost/budget tracking and MCP server (hloop mcp serve)",
-      "status": "pending",
+      "status": "done",
       "source": "cli",
+      "commit": "a07d195",
+      "summary": "Implemented cost/budget tracking helpers and read-only stdio MCP server (hloop mcp serve)",
       "added": "2026-12-15T04:07:25.641112721Z",
+      "done": "2026-12-15T04:27:48.985938558Z",
       "criteria": [
         {
           "id": "AC1",
           "text": "hloop tracks token/cost usage and enforces configurable budget stops",
           "priority": "must",
           "verify": "unit test",
-          "status": "open"
+          "status": "pass",
+          "evidence": "TestBudgetParseAndExceeded passed in internal/store/budget.go"
         },
         {
           "id": "AC2",
           "text": "hloop mcp serve exposes ledger/status over stdio MCP",
           "priority": "must",
           "verify": "unit test",
-          "status": "open"
+          "status": "pass",
+          "evidence": "TestMCPServeInitializeAndStatus verified stdio MCP initialize, tools/list, and hloop_status"
         }
       ]
     }

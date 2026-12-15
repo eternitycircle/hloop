@@ -8,12 +8,10 @@
 - None
 
 ## Pending Task Queue
-- [ ] **T18** Cost/budget tracking and MCP server (hloop mcp serve)
+- Empty
 
 ## Completed Tasks
-- 7 earlier finished task(s) not shown here; the complete history is in PROGRESS_LOG.md
-- [x] **T8** Review and triage gosec static analysis findings (6e29984)
-  - Hardened tar extraction (G110) and file/dir permissions (G301/G306); triaged remaining gosec items
+- 8 earlier finished task(s) not shown here; the complete history is in PROGRESS_LOG.md
 - [x] **T9** Add unified setup/configuration command for harness, model tiers, and agents (6e29984)
   - Implemented hloop setup command and global UserDefaults inheritance in hloop init
 - [x] **T10** Improve Telegram bot command help and project inspection UX (6e29984)
@@ -32,6 +30,8 @@
   - Added isolated git worktree helpers and GitHub issue import / PR creation commands
 - [x] **T17** Lightweight local embedded web UI (hloop ui) (6dc1e56)
   - Implemented lightweight zero-dependency local web UI (hloop ui)
+- [x] **T18** Cost/budget tracking and MCP server (hloop mcp serve) (a07d195)
+  - Implemented cost/budget tracking helpers and read-only stdio MCP server (hloop mcp serve)
 
 ## Ideas (parked; never worked on until a human promotes one)
 - I1 Verify Cursor, Devin, Muse, OpenClaw and agy adapters against real CLIs (needs vendor accounts)
