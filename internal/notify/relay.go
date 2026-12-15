@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -48,17 +49,115 @@ type inFlightEntry struct {
 type RelayServer struct {
 	Token      string            // Bearer token for /v1/inbound (and fallback for /v1/poll if UserTokens is empty)
 	UserTokens map[string]string // optional per-user Bearer tokens: userID -> token (prevents cross-user polling)
+	Now        func() time.Time  // clock override for tests
 
-	mu       sync.Mutex
-	queues   map[string]chan pendingRelay
-	inFlight map[string]inFlightEntry
+	mu        sync.Mutex
+	queues    map[string]chan pendingRelay
+	inFlight  map[string]inFlightEntry
+	authFails map[string][]time.Time // remote IP -> recent failed auth timestamps
 }
 
 func NewRelayServer(token string) *RelayServer {
 	return &RelayServer{
-		Token:    token,
-		queues:   make(map[string]chan pendingRelay),
-		inFlight: make(map[string]inFlightEntry),
+		Token:     token,
+		Now:       time.Now,
+		queues:    make(map[string]chan pendingRelay),
+		inFlight:  make(map[string]inFlightEntry),
+		authFails: make(map[string][]time.Time),
+	}
+}
+
+const (
+	relayAuthMaxFailures = 10
+	relayAuthWindow      = 5 * time.Minute
+)
+
+func (s *RelayServer) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+func clientIP(r *http.Request) string {
+	// Always use the connection's remote address; never trust X-Forwarded-For.
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+func (s *RelayServer) isThrottled(r *http.Request) bool {
+	ip := clientIP(r)
+	cutoff := s.now().Add(-relayAuthWindow)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ts := s.authFails[ip]
+	kept := ts[:0]
+	for _, t := range ts {
+		if t.After(cutoff) {
+			kept = append(kept, t)
+		}
+	}
+	if len(kept) == 0 {
+		delete(s.authFails, ip)
+	} else {
+		s.authFails[ip] = kept
+	}
+	return len(kept) >= relayAuthMaxFailures
+}
+
+func (s *RelayServer) recordAuthFailure(r *http.Request) {
+	ip := clientIP(r)
+	now := s.now()
+	cutoff := now.Add(-relayAuthWindow)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ts := s.authFails[ip]
+	kept := ts[:0]
+	for _, t := range ts {
+		if t.After(cutoff) {
+			kept = append(kept, t)
+		}
+	}
+	s.authFails[ip] = append(kept, now)
+}
+
+// IsLoopbackAddr reports whether a host:port listen address binds only to loopback.
+func IsLoopbackAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		host = addr
+	}
+	host = strings.TrimSpace(strings.Trim(host, "[]"))
+	if host == "" {
+		return false
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// ValidateRelayConnectURL rejects plain http:// URLs unless the host is
+// loopback or allowInsecureHTTP is true.
+func ValidateRelayConnectURL(rawURL string, allowInsecureHTTP bool) error {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Host == "" {
+		return fmt.Errorf("invalid relay URL %q", rawURL)
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https":
+		return nil
+	case "http":
+		if allowInsecureHTTP || IsLoopbackAddr(u.Host) {
+			return nil
+		}
+		return fmt.Errorf("refusing plain http:// relay URL %q (use https://, a loopback address, or --allow-insecure-http)", rawURL)
+	default:
+		return fmt.Errorf("unsupported relay URL scheme %q (use https://)", u.Scheme)
 	}
 }
 
@@ -123,7 +222,16 @@ func (s *RelayServer) Handler() http.Handler {
 }
 
 func (s *RelayServer) handleInbound(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost || !s.authOK(r) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if s.isThrottled(r) {
+		http.Error(w, "too many failed authentication attempts", http.StatusTooManyRequests)
+		return
+	}
+	if !s.authOK(r) {
+		s.recordAuthFailure(r)
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -178,12 +286,17 @@ func (s *RelayServer) handlePoll(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
+	if s.isThrottled(r) {
+		http.Error(w, "too many failed authentication attempts", http.StatusTooManyRequests)
+		return
+	}
 	uid := strings.TrimSpace(r.URL.Query().Get("user"))
 	if uid == "" {
 		http.Error(w, "user query param required", http.StatusBadRequest)
 		return
 	}
 	if !s.authUser(r, uid) {
+		s.recordAuthFailure(r)
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -204,6 +317,10 @@ func (s *RelayServer) handleReply(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
+	if s.isThrottled(r) {
+		http.Error(w, "too many failed authentication attempts", http.StatusTooManyRequests)
+		return
+	}
 	var rep RelayResponse
 	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&rep); err != nil {
 		http.Error(w, "bad json", http.StatusBadRequest)
@@ -215,6 +332,7 @@ func (s *RelayServer) handleReply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.authUser(r, uid) {
+		s.recordAuthFailure(r)
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}

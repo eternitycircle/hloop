@@ -23,11 +23,16 @@ func cmdRelay(args []string) error {
 	switch sub {
 	case "serve":
 		fs := newFS("relay serve")
-		listen := fs.String("listen", ":8787", "address to listen on (e.g. :8787 or 127.0.0.1:8787)")
+		listen := fs.String("listen", "127.0.0.1:8787", "address to listen on (default loopback 127.0.0.1:8787)")
 		token := fs.String("token", "env:HLOOP_RELAY_TOKEN", "shared bearer token for /v1/inbound (or env:VAR_NAME)")
 		usersFile := fs.String("users-file", "", "optional 0600 JSON file mapping immutable user_id -> per-user Bearer token")
+		tlsCert := fs.String("tls-cert", "", "path to TLS certificate PEM file")
+		tlsKey := fs.String("tls-key", "", "path to TLS private key PEM file")
 		if _, err := parseArgs(fs, rest); err != nil {
 			return err
+		}
+		if (*tlsCert == "") != (*tlsKey == "") {
+			return fmt.Errorf("--tls-cert and --tls-key must both be provided")
 		}
 		tok := store.ResolveSecret(*token)
 		if tok == "" {
@@ -51,7 +56,16 @@ func cmdRelay(args []string) error {
 			Handler:           srv.Handler(),
 			ReadHeaderTimeout: 10 * time.Second,
 		}
-		fmt.Printf("hloop relay listening on %s\n", *listen)
+		if *tlsCert != "" {
+			fmt.Printf("hloop relay listening on https://%s (TLS enabled)\n", *listen)
+			fmt.Println("Endpoints: GET /healthz, POST /v1/inbound, GET /v1/poll?user=<id>, POST /v1/reply")
+			return httpSrv.ListenAndServeTLS(*tlsCert, *tlsKey)
+		}
+		if !notify.IsLoopbackAddr(*listen) {
+			fmt.Fprintf(os.Stderr, "WARNING: hloop relay is listening on non-loopback address %s WITHOUT TLS.\n", *listen)
+			fmt.Fprintf(os.Stderr, "         Bearer tokens will be sent unencrypted unless a TLS-terminating proxy is in front.\n")
+		}
+		fmt.Printf("hloop relay listening on http://%s\n", *listen)
 		fmt.Println("Endpoints: GET /healthz, POST /v1/inbound, GET /v1/poll?user=<id>, POST /v1/reply")
 		return httpSrv.ListenAndServe()
 
@@ -60,6 +74,7 @@ func cmdRelay(args []string) error {
 		rawURL := fs.String("url", "", "relay server URL (e.g. https://relay.example.com)")
 		token := fs.String("token", "", "relay bearer token (or env:VAR_NAME)")
 		userID := fs.String("user", "", "your immutable user ID (e.g. slack:U012AB3CD)")
+		allowInsecureHTTP := fs.Bool("allow-insecure-http", false, "allow plain http:// for non-loopback relay URLs")
 		save := fs.Bool("save", true, "save relay settings to notify.json")
 		if _, err := parseArgs(fs, rest); err != nil {
 			return err
@@ -79,6 +94,9 @@ func cmdRelay(args []string) error {
 		}
 		if u == "" || store.ResolveSecret(tokRaw) == "" || uid == "" {
 			return fmt.Errorf("usage: hloop relay connect --url <https://...> --token <token-or-env:VAR> --user <slack:U...>")
+		}
+		if err := notify.ValidateRelayConnectURL(u, *allowInsecureHTTP); err != nil {
+			return err
 		}
 		if *save {
 			g.Relay = store.RelayCfg{URL: u, Token: tokRaw, UserID: uid}
