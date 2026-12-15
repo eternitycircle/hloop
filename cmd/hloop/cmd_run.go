@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"sort"
@@ -34,12 +35,65 @@ func cmdRun(args []string) error {
 	force := fs.Bool("force", false, "ignore a rate-limit backoff")
 	maxTurns := fs.Int("max-turns", 0, "override the turn cap for this run")
 	quiet := fs.Bool("quiet", false, "write to the log file only")
-	if _, err := parseArgs(fs, args); err != nil {
-		return err
-	}
-	p, _, err := loadProject(*dir)
+	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
+	}
+	var p store.Project
+	if len(pos) > 0 {
+		promptTask := strings.TrimSpace(strings.Join(pos, " "))
+		targetDir := *dir
+		if targetDir == "" {
+			targetDir, _ = os.Getwd()
+		}
+		abs, _ := filepath.Abs(targetDir)
+		p = store.Project{Root: abs}
+		if !p.Exists() {
+			ad := ""
+			if ud, uerr := store.LoadUserDefaults(); uerr == nil && ud.Adapter != "" {
+				ad = ud.Adapter
+			} else {
+				ad = scaffold.DetectAdapter()
+			}
+			ans := scaffold.Answers{Name: filepath.Base(abs), Purpose: promptTask}
+			var cerr error
+			p, cerr = scaffold.Create(scaffold.Options{Root: abs, Adapter: ad, Answers: ans})
+			if cerr != nil {
+				return cerr
+			}
+			if gate, ok := scaffold.DetectTestGate(abs); ok {
+				if cfg, lerr := p.LoadConfig(); lerr == nil {
+					cfg.Gates = append(cfg.Gates, gate)
+					_ = p.SaveConfig(cfg)
+				}
+			}
+			_, _ = store.Register(ans.Name, abs)
+			if terr := p.Trust(); terr != nil {
+				return terr
+			}
+			if engine.IsGitRepo(abs) {
+				if br, berr := exec.Command("git", "-C", abs, "rev-parse", "--abbrev-ref", "HEAD").Output(); berr == nil {
+					cur := strings.TrimSpace(string(br))
+					if cur == "main" || cur == "master" {
+						branch := "hloop/quick-" + time.Now().Format("20060102-150405")
+						_ = exec.Command("git", "-C", abs, "checkout", "-b", branch).Run()
+						fmt.Printf("Created throwaway branch %s\n", branch)
+					}
+				}
+			}
+			fmt.Printf("Zero-config initialized %s (harness: %s)\n", p.Dir(), ad)
+		}
+		if err := store.UpdateLedger(p, func(l *store.Ledger) error {
+			l.AddTask(promptTask, "", "cli", store.TaskPending, false)
+			return nil
+		}); err != nil {
+			return err
+		}
+	} else {
+		p, _, err = loadProject(*dir)
+		if err != nil {
+			return err
+		}
 	}
 	var out io.Writer = os.Stdout
 	if lf := openLog(p); lf != nil {

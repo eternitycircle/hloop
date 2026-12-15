@@ -716,6 +716,7 @@ func cmdConfig(args []string) error {
 func cmdDoctor(args []string) error {
 	fs := newFS("doctor")
 	dir := fs.String("C", "", "project directory or name")
+	fix := fs.Bool("fix", false, "automatically fix safe setup issues (missing test gate, sandbox default)")
 	if _, err := parseArgs(fs, args); err != nil {
 		return err
 	}
@@ -809,13 +810,42 @@ func cmdDoctor(args []string) error {
 		warn("%s", pr)
 	}
 	if len(cfg.Gates) == 0 {
-		warn("no gates: hloop accepts a finished task on the agent's word (hloop gate add test -- <test command>)")
+		if *fix {
+			if gate, found := scaffold.DetectTestGate(p.Root); found {
+				keep := p.PreserveTrust()
+				cfg.Gates = append(cfg.Gates, gate)
+				if serr := p.SaveConfig(cfg); serr == nil {
+					keep()
+					ok("fixed: added detected %s gate (%s)", gate.Name, strings.Join(gate.Run, " "))
+				}
+			} else {
+				warn("no gates: hloop accepts a finished task on the agent's word (hloop gate add test -- <test command>)")
+			}
+		} else {
+			warn("no gates: hloop accepts a finished task on the agent's word (hloop gate add test -- <test command>)")
+		}
 	} else {
 		var gn []string
 		for _, g := range cfg.Gates {
 			gn = append(gn, g.Name)
 		}
 		ok("gates: %s; tdd %s", strings.Join(gn, ", "), cfg.TDD)
+	}
+	if *fix && (cfg.Sandbox.Mode == "" || cfg.Sandbox.Mode == "none") {
+		var detected string
+		if _, err := exec.LookPath("bwrap"); err == nil {
+			detected = "bwrap"
+		} else if _, err := exec.LookPath("docker"); err == nil {
+			detected = "docker"
+		}
+		if detected != "" {
+			keep := p.PreserveTrust()
+			cfg.Sandbox.Mode = detected
+			if serr := p.SaveConfig(cfg); serr == nil {
+				keep()
+				ok("fixed: enabled sandbox.mode=%s", detected)
+			}
+		}
 	}
 	if _, err := os.Stat(p.Path(store.GuardrailsFile)); err != nil {
 		warn("no GUARDRAILS.md (hloop init --upgrade adds one)")

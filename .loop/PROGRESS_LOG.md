@@ -3,7 +3,7 @@
 
 The complete history of the loop, oldest first. Nothing is ever removed. PROGRESS.md shows only the current state and the latest finished tasks.
 
-**Totals:** 14 done, 0 in progress, 0 pending, 0 skipped, 0 awaiting approval. 0 blocker(s) raised, 0 review(s), 3 decision(s) recorded.
+**Totals:** 15 done, 0 in progress, 3 pending, 0 skipped, 0 awaiting approval. 0 blocker(s) raised, 0 review(s), 3 decision(s) recorded.
 
 ## Finished tasks
 
@@ -23,6 +23,7 @@ The complete history of the loop, oldest first. Nothing is ever removed. PROGRES
 | 12 | **T12** Implement TOTP 2FA step-up authentication for remote bot commands | 2026-12-14 08:12 | 6e29984 | - | - |
 | 13 | **T13** Add sandbox execution mode (docker/bwrap), agent env scrubbing, and env-var secret references | 2026-12-14 08:12 | 6e29984 | - | - |
 | 14 | **T14** Add path allowlist/denylist guardrails and structured JSONL audit logging | 2026-12-14 08:12 | 6e29984 | - | - |
+| 15 | **T15** Zero-config mode (hloop run "<prompt>") and hloop doctor --fix | 2026-12-14 21:25 | 0a24ca1 | - | - |
 
 ## Releases
 
@@ -72,6 +73,11 @@ The complete history of the loop, oldest first. Nothing is ever removed. PROGRES
 - 09:56 L3 lesson active: Run a security audit after each code change to ensure proper security procedures and no regressions
 - 10:57 I5 idea parked: this is a test to see if it authenticates
 - 13:53 RELEASED v0.7.0: 14 task(s); notes in docs/releases/v0.7.0.md
+- 21:07 T15 queued: Zero-config mode (hloop run "<prompt>") and hloop doctor --fix (from cli)
+- 21:07 T16 queued: Parallel agents in isolated git worktrees and GitHub issue/PR integration (from cli)
+- 21:07 T17 queued: Lightweight local embedded web UI (hloop ui) (from cli)
+- 21:07 T18 queued: Cost/budget tracking and MCP server (hloop mcp serve) (from cli)
+- 21:25 T15 finished: Zero-config mode (hloop run "<prompt>") and hloop doctor --fix (0a24ca1). Implemented zero-config hloop run "<prompt>" and hloop doctor --fix
 
 ## Decisions made
 - 2026-12-14 D1: Default branch name: main or master: Default branch is main (matches CI workflows and origin/main)

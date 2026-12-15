@@ -8,12 +8,12 @@
 - None
 
 ## Pending Task Queue
-- Empty
+- [ ] **T16** Parallel agents in isolated git worktrees and GitHub issue/PR integration
+- [ ] **T17** Lightweight local embedded web UI (hloop ui)
+- [ ] **T18** Cost/budget tracking and MCP server (hloop mcp serve)
 
 ## Completed Tasks
-- 4 earlier finished task(s) not shown here; the complete history is in PROGRESS_LOG.md
-- [x] **T5** 0.6.0 documentation pass (d02d396)
-  - Updated docs for 0.6.0.
+- 5 earlier finished task(s) not shown here; the complete history is in PROGRESS_LOG.md
 - [x] **T6** Run go vet and static scanners (6e29984)
   - go vet clean; govulncheck 0 third-party vulns (stdlib only on Go 1.26.8); gosec 97 findings queued as T8 for triage
 - [x] **T7** Check the test-count claim in README Verification status (6e29984)
@@ -32,6 +32,8 @@
   - Added docker/bwrap sandbox wrapping, agent env secret scrubbing, and env:VAR secret references
 - [x] **T14** Add path allowlist/denylist guardrails and structured JSONL audit logging (6e29984)
   - Added allowed_paths/denied_paths guardrails and structured JSONL audit logging
+- [x] **T15** Zero-config mode (hloop run "<prompt>") and hloop doctor --fix (0a24ca1)
+  - Implemented zero-config hloop run "<prompt>" and hloop doctor --fix
 
 ## Ideas (parked; never worked on until a human promotes one)
 - I1 Verify Cursor, Devin, Muse, OpenClaw and agy adapters against real CLIs (needs vendor accounts)

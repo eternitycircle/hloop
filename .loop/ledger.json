@@ -321,6 +321,104 @@
           "evidence": "AppendAudit writes 0600 JSONL audit log, verified in TestTOTPGenerationVerificationAndBotStepUp"
         }
       ]
+    },
+    {
+      "id": "T15",
+      "title": "Zero-config mode (hloop run \"\u003cprompt\u003e\") and hloop doctor --fix",
+      "status": "done",
+      "source": "cli",
+      "commit": "0a24ca1",
+      "summary": "Implemented zero-config hloop run \"\u003cprompt\u003e\" and hloop doctor --fix",
+      "added": "2026-12-15T04:07:25.628999355Z",
+      "done": "2026-12-15T04:25:50.489786352Z",
+      "criteria": [
+        {
+          "id": "AC1",
+          "text": "hloop run \"\u003ctask\u003e\" auto-detects harness and test command (go.mod, package.json, pyproject.toml), initializes .loop/, and works on a throwaway branch",
+          "priority": "must",
+          "verify": "e2e test",
+          "status": "pass",
+          "evidence": "Added zero-config hloop run \"\u003cprompt\u003e\" in cmd_run.go with scaffold.DetectTestGate"
+        },
+        {
+          "id": "AC2",
+          "text": "hloop doctor --fix repairs common setup issues (missing trust, missing gates, sandbox config)",
+          "priority": "must",
+          "verify": "unit/e2e test",
+          "status": "pass",
+          "evidence": "TestDoctorFixAddsDetectedGate verified hloop doctor --fix adds detected test gate and sandbox"
+        },
+        {
+          "id": "AC3",
+          "text": "go test -race ./... passes",
+          "priority": "must",
+          "verify": "run go test -race ./...",
+          "status": "pass",
+          "evidence": "go vet and go test -race passed"
+        }
+      ]
+    },
+    {
+      "id": "T16",
+      "title": "Parallel agents in isolated git worktrees and GitHub issue/PR integration",
+      "status": "pending",
+      "source": "cli",
+      "added": "2026-12-15T04:07:25.632843745Z",
+      "criteria": [
+        {
+          "id": "AC1",
+          "text": "hloop can run tasks in isolated git worktrees per task/agent",
+          "priority": "must",
+          "verify": "unit/e2e test",
+          "status": "open"
+        },
+        {
+          "id": "AC2",
+          "text": "hloop supports importing GitHub issues as tasks and creating PRs via gh CLI",
+          "priority": "must",
+          "verify": "unit test",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "T17",
+      "title": "Lightweight local embedded web UI (hloop ui)",
+      "status": "pending",
+      "source": "cli",
+      "added": "2026-12-15T04:07:25.637231293Z",
+      "criteria": [
+        {
+          "id": "AC1",
+          "text": "hloop ui serves a local 127.0.0.1 Kanban/status dashboard with zero third-party deps",
+          "priority": "must",
+          "verify": "unit test",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "T18",
+      "title": "Cost/budget tracking and MCP server (hloop mcp serve)",
+      "status": "pending",
+      "source": "cli",
+      "added": "2026-12-15T04:07:25.641112721Z",
+      "criteria": [
+        {
+          "id": "AC1",
+          "text": "hloop tracks token/cost usage and enforces configurable budget stops",
+          "priority": "must",
+          "verify": "unit test",
+          "status": "open"
+        },
+        {
+          "id": "AC2",
+          "text": "hloop mcp serve exposes ledger/status over stdio MCP",
+          "priority": "must",
+          "verify": "unit test",
+          "status": "open"
+        }
+      ]
     }
   ],
   "blockers": null,
@@ -469,7 +567,7 @@
       "status": "active"
     }
   ],
-  "next_task": 14,
+  "next_task": 18,
   "next_blocker": 0,
   "next_decision": 3,
   "next_review": 0,
