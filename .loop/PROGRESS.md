@@ -8,13 +8,10 @@
 - None
 
 ## Pending Task Queue
-- [ ] **T17** Lightweight local embedded web UI (hloop ui)
 - [ ] **T18** Cost/budget tracking and MCP server (hloop mcp serve)
 
 ## Completed Tasks
-- 6 earlier finished task(s) not shown here; the complete history is in PROGRESS_LOG.md
-- [x] **T7** Check the test-count claim in README Verification status (6e29984)
-  - Updated README.md test count from 127 to 128 to match go test -v ./...
+- 7 earlier finished task(s) not shown here; the complete history is in PROGRESS_LOG.md
 - [x] **T8** Review and triage gosec static analysis findings (6e29984)
   - Hardened tar extraction (G110) and file/dir permissions (G301/G306); triaged remaining gosec items
 - [x] **T9** Add unified setup/configuration command for harness, model tiers, and agents (6e29984)
@@ -33,6 +30,8 @@
   - Implemented zero-config hloop run "<prompt>" and hloop doctor --fix
 - [x] **T16** Parallel agents in isolated git worktrees and GitHub issue/PR integration (1468a56)
   - Added isolated git worktree helpers and GitHub issue import / PR creation commands
+- [x] **T17** Lightweight local embedded web UI (hloop ui) (6dc1e56)
+  - Implemented lightweight zero-dependency local web UI (hloop ui)
 
 ## Ideas (parked; never worked on until a human promotes one)
 - I1 Verify Cursor, Devin, Muse, OpenClaw and agy adapters against real CLIs (needs vendor accounts)

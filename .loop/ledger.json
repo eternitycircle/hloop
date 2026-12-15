@@ -389,16 +389,20 @@
     {
       "id": "T17",
       "title": "Lightweight local embedded web UI (hloop ui)",
-      "status": "pending",
+      "status": "done",
       "source": "cli",
+      "commit": "6dc1e56",
+      "summary": "Implemented lightweight zero-dependency local web UI (hloop ui)",
       "added": "2026-12-15T04:07:25.637231293Z",
+      "done": "2026-12-15T04:27:06.482613371Z",
       "criteria": [
         {
           "id": "AC1",
           "text": "hloop ui serves a local 127.0.0.1 Kanban/status dashboard with zero third-party deps",
           "priority": "must",
           "verify": "unit test",
-          "status": "open"
+          "status": "pass",
+          "evidence": "TestUIHandlerRendersKanbanAndEscapesHTML verified loopback Kanban UI, /api/status JSON, CSP header, and XSS escaping"
         }
       ]
     },
