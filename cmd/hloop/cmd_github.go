@@ -16,11 +16,12 @@ type ghAuthor struct {
 }
 
 type ghIssue struct {
-	Number int      `json:"number"`
-	Title  string   `json:"title"`
-	Body   string   `json:"body"`
-	URL    string   `json:"url"`
-	Author ghAuthor `json:"author"`
+	Number            int      `json:"number"`
+	Title             string   `json:"title"`
+	Body              string   `json:"body"`
+	URL               string   `json:"url"`
+	AuthorAssociation string   `json:"authorAssociation"`
+	Author            ghAuthor `json:"author"`
 }
 
 const (
@@ -87,7 +88,8 @@ func importGitHubIssues(p store.Project, cfg store.Config, issues []ghIssue, opt
 				continue
 			}
 			login := strings.TrimSpace(iss.Author.Login)
-			isTrusted := login != "" && trusted[strings.ToLower(login)]
+			isOwner := strings.EqualFold(strings.TrimSpace(iss.AuthorAssociation), "OWNER")
+			isTrusted := (login != "" && trusted[strings.ToLower(login)]) || (len(trusted) == 0 && isOwner)
 			if !isTrusted && !opts.AllAuthors {
 				skipped++
 				continue
@@ -153,7 +155,7 @@ func cmdGitHub(args []string) error {
 		if err != nil {
 			return err
 		}
-		ghArgs := []string{"issue", "list", "--state", "open", "--limit", strconv.Itoa(*limit), "--json", "number,title,body,url,author"}
+		ghArgs := []string{"issue", "list", "--state", "open", "--limit", strconv.Itoa(*limit), "--json", "number,title,body,url,author,authorAssociation"}
 		if strings.TrimSpace(*label) != "" {
 			ghArgs = append(ghArgs, "--label", strings.TrimSpace(*label))
 		}

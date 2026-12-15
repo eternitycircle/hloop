@@ -890,6 +890,24 @@ func cmdDoctor(args []string) error {
 	if p.RunActive() {
 		ok("a run is active right now")
 	}
+	if cfg.Limits.MaxBudgetUSD > 0 {
+		bName := ""
+		if a, ok := cfg.Agents["builder"]; ok && a.Adapter != "" {
+			bName = a.Adapter
+		} else {
+			for _, a := range cfg.Agents {
+				if a.Adapter != "" {
+					bName = a.Adapter
+					break
+				}
+			}
+		}
+		if bName != "" {
+			if ad, aerr := adapter.Load(bName, p.Dir()); aerr == nil && strings.TrimSpace(ad.CostJSONKey) == "" {
+				warn("limits.max_budget_usd is $%.2f but adapter %q has no cost_json_key; spend cannot be enforced automatically", cfg.Limits.MaxBudgetUSD, bName)
+			}
+		}
+	}
 	if cfg.Sandbox.Mode != "" && cfg.Sandbox.Mode != "none" {
 		runDoctorSandboxSelfTest(cfg.Sandbox, p.Root, ok, warn, fail)
 	}

@@ -220,6 +220,14 @@ func cmdTask(args []string) error {
 			return err
 		}
 		fmt.Printf("%s is now %s\n", t.ID, t.Status)
+		if sub == "approve" && (t.Source != "" || t.Detail != "") {
+			if t.Source != "" {
+				fmt.Printf("  source: %s\n", t.Source)
+			}
+			if t.Detail != "" {
+				fmt.Printf("  detail:\n    %s\n", strings.ReplaceAll(t.Detail, "\n", "\n    "))
+			}
+		}
 		return nil
 	}
 	return fmt.Errorf("unknown task command %q", sub)

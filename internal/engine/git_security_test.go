@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -16,6 +17,7 @@ func TestNoDirectGitExecOutsideHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	directGitRe := regexp.MustCompile(`exec\.Command(?:Context)?\([^)]*"git"`)
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -38,8 +40,7 @@ func TestNoDirectGitExecOutsideHelper(t *testing.T) {
 		if rerr != nil {
 			return rerr
 		}
-		s := string(b)
-		if strings.Contains(s, `exec.Command("git"`) || strings.Contains(s, `exec.CommandContext(ctx, "git"`) {
+		if directGitRe.Match(b) {
 			t.Errorf("%s calls exec.Command(\"git\", ...) directly; must use store.GitCommand / engine.GitCommand", rel)
 		}
 		return nil

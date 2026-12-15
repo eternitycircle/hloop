@@ -133,7 +133,7 @@ func (s *RelayServer) clientIP(r *http.Request) string {
 	if !s.isTrustedProxyIP(host) {
 		return host
 	}
-	xff := r.Header.Get("X-Forwarded-For")
+	xff := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
 	if xff == "" {
 		return host
 	}

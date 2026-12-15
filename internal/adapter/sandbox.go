@@ -153,7 +153,11 @@ func resolveGitProtectedPaths(dir string) (extraRW []string, roOverlays []string
 		return nil, nil
 	}
 	addOverlays := func(gdir string) {
-		roOverlays = append(roOverlays, filepath.Join(gdir, "config"), filepath.Join(gdir, "hooks"))
+		roOverlays = append(roOverlays,
+			filepath.Join(gdir, "config"),
+			filepath.Join(gdir, "config.worktree"),
+			filepath.Join(gdir, "hooks"),
+		)
 	}
 	if fi.IsDir() {
 		extraRW = append(extraRW, dotGit)
@@ -225,7 +229,11 @@ func WrapSandbox(sb store.SandboxCfg, dir, bin string, args []string) (string, [
 		w = append(w, "-v", dir+":/workspace", "-w", "/workspace")
 		for _, rw := range gitExtraRW {
 			if _, serr := os.Stat(rw); serr == nil {
-				w = append(w, "-v", rw+":"+rw+":rw")
+				containerPath := rw
+				if rel, rerr := filepath.Rel(dir, rw); rerr == nil && !strings.HasPrefix(rel, "..") {
+					containerPath = "/workspace/" + filepath.ToSlash(rel)
+				}
+				w = append(w, "-v", rw+":"+containerPath+":rw")
 			}
 		}
 		for _, ro := range gitRO {
