@@ -89,21 +89,30 @@ func TOTPCode(secret string, t time.Time) (string, error) {
 	return fmt.Sprintf("%06d", code), nil
 }
 
+// VerifyTOTPStep checks a 6-digit code against secret at time t, allowing ±1 step
+// (30 seconds) of clock skew using constant-time comparison, and returns the
+// accepted TOTP time step (counter) so callers can reject replayed codes.
+func VerifyTOTPStep(secret, code string, t time.Time) (int64, bool) {
+	code = strings.TrimSpace(code)
+	if len(code) != 6 {
+		return 0, false
+	}
+	for _, delta := range []int64{-1, 0, 1} {
+		stepTime := t.Add(time.Duration(delta*totpPeriodSeconds) * time.Second)
+		want, err := TOTPCode(secret, stepTime)
+		if err != nil {
+			return 0, false
+		}
+		if subtle.ConstantTimeCompare([]byte(want), []byte(code)) == 1 {
+			return stepTime.Unix() / totpPeriodSeconds, true
+		}
+	}
+	return 0, false
+}
+
 // VerifyTOTP checks a 6-digit code against secret at time t, allowing ±1 step
 // (30 seconds) of clock skew using constant-time comparison.
 func VerifyTOTP(secret, code string, t time.Time) bool {
-	code = strings.TrimSpace(code)
-	if len(code) != 6 {
-		return false
-	}
-	for _, delta := range []time.Duration{-totpPeriodSeconds * time.Second, 0, totpPeriodSeconds * time.Second} {
-		want, err := TOTPCode(secret, t.Add(delta))
-		if err != nil {
-			return false
-		}
-		if subtle.ConstantTimeCompare([]byte(want), []byte(code)) == 1 {
-			return true
-		}
-	}
-	return false
+	_, ok := VerifyTOTPStep(secret, code, t)
+	return ok
 }

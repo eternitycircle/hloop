@@ -399,6 +399,7 @@ func (e *Engine) runAgentWith(ctx context.Context, name string, turn int, cur *s
 	}
 	opts := adapter.RunOpts{
 		Dir: e.P.Root, Prompt: prompt, Extra: append(ad.TierArgs(ag.Tier), ag.ExtraArgs...), PathExtra: e.Cfg.PathExtra, Log: lw, Timeout: timeout,
+		Sandbox: e.Cfg.Sandbox,
 		Env: []string{
 			"HLOOP_BIN=" + e.Exe, "HLOOP_PROJECT=" + e.P.Root, "HLOOP_AGENT=" + name, "HLOOP_ROLE=" + ag.Role,
 			fmt.Sprintf("HLOOP_MAX_REVIEW_CYCLES=%d", maxCycles(ag)),

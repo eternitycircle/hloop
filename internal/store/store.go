@@ -259,10 +259,12 @@ type Guards struct {
 
 // SandboxCfg isolates harness execution so the agent only sees the repo worktree.
 type SandboxCfg struct {
-	Mode            string `json:"mode,omitempty"`             // "" or "none" | "docker" | "bwrap"
-	Image           string `json:"image,omitempty"`            // container image for docker mode
-	Network         string `json:"network,omitempty"`          // "none" | "bridge" (default "")
-	SkipPermissions bool   `json:"skip_permissions,omitempty"` // allow harness --dangerously-skip-permissions
+	Mode            string   `json:"mode,omitempty"`             // "" or "none" | "docker" | "bwrap"
+	Image           string   `json:"image,omitempty"`            // container image for docker mode
+	Network         string   `json:"network,omitempty"`          // "none" | "bridge" (default "")
+	SkipPermissions bool     `json:"skip_permissions,omitempty"` // allow harness --dangerously-skip-permissions
+	Env             []string `json:"env,omitempty"`              // additional env var names to pass into sandbox
+	Mounts          []string `json:"mounts,omitempty"`           // extra mounts ("/abs/path:ro" or "/abs/path:rw")
 }
 
 func validGuardAction(s string) bool { return s == GuardBlock || s == GuardNotify || s == GuardOff }
@@ -841,6 +843,7 @@ type TGState struct {
 	UnlockedUntil     *time.Time        `json:"unlocked_until,omitempty"`
 	UnlockFails       int               `json:"unlock_fails,omitempty"`
 	UnlockLockedUntil *time.Time        `json:"unlock_locked_until,omitempty"`
+	LastTOTPStep      int64             `json:"last_totp_step,omitempty"`
 }
 
 func tgStatePath() string { return filepath.Join(ConfigHome(), "telegram-state.json") }

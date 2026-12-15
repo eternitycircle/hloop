@@ -149,6 +149,23 @@ func detect(root string, before gitPoint, g store.Guards) []Detection {
 		sortStrings(deleted)
 		fire("mass_delete", g.MassDelete, fmt.Sprintf("%d files were deleted in one turn, for example %s.", len(deleted), strings.Join(capList(deleted, 5), ", ")))
 	}
+	if len(g.AllowedPaths) > 0 || len(g.DeniedPaths) > 0 {
+		var allChanged []string
+		for p := range changed {
+			if strings.HasPrefix(p, store.DirName+"/") || strings.Contains(p, "/"+store.DirName+"/") {
+				continue
+			}
+			allChanged = append(allChanged, p)
+		}
+		if bad := CheckPathScope(g, allChanged); len(bad) > 0 {
+			sortStrings(bad)
+			act := g.PathScope
+			if act == "" {
+				act = store.GuardBlock
+			}
+			fire("path_scope", act, "agent modified paths outside allowed scope: "+strings.Join(capList(bad, 8), ", "))
+		}
+	}
 	return out
 }
 

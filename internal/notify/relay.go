@@ -3,10 +3,13 @@ package notify
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -34,6 +37,11 @@ type pendingRelay struct {
 	resp chan RelayResponse
 }
 
+type inFlightEntry struct {
+	owner string
+	ch    chan RelayResponse
+}
+
 // RelayServer is a lightweight, zero-dependency HTTP router that lets one
 // workspace bot serve multiple developers' separate hloop instances.
 // Each user's laptop connects outbound via long-poll (works behind NAT/firewalls)
@@ -41,19 +49,131 @@ type pendingRelay struct {
 type RelayServer struct {
 	Token      string            // Bearer token for /v1/inbound (and fallback for /v1/poll if UserTokens is empty)
 	UserTokens map[string]string // optional per-user Bearer tokens: userID -> token (prevents cross-user polling)
+	Now        func() time.Time  // clock override for tests
 
-	mu       sync.Mutex
-	queues   map[string]chan pendingRelay
-	inFlight map[string]chan RelayResponse
-	seq      int64
+	mu        sync.Mutex
+	queues    map[string]chan pendingRelay
+	inFlight  map[string]inFlightEntry
+	authFails map[string][]time.Time // remote IP -> recent failed auth timestamps
 }
 
 func NewRelayServer(token string) *RelayServer {
 	return &RelayServer{
-		Token:    token,
-		queues:   make(map[string]chan pendingRelay),
-		inFlight: make(map[string]chan RelayResponse),
+		Token:     token,
+		Now:       time.Now,
+		queues:    make(map[string]chan pendingRelay),
+		inFlight:  make(map[string]inFlightEntry),
+		authFails: make(map[string][]time.Time),
 	}
+}
+
+const (
+	relayAuthMaxFailures = 10
+	relayAuthWindow      = 5 * time.Minute
+)
+
+func (s *RelayServer) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+func clientIP(r *http.Request) string {
+	// Always use the connection's remote address; never trust X-Forwarded-For.
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+func (s *RelayServer) isThrottled(r *http.Request) bool {
+	ip := clientIP(r)
+	cutoff := s.now().Add(-relayAuthWindow)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ts := s.authFails[ip]
+	kept := ts[:0]
+	for _, t := range ts {
+		if t.After(cutoff) {
+			kept = append(kept, t)
+		}
+	}
+	if len(kept) == 0 {
+		delete(s.authFails, ip)
+	} else {
+		s.authFails[ip] = kept
+	}
+	return len(kept) >= relayAuthMaxFailures
+}
+
+func (s *RelayServer) recordAuthFailure(r *http.Request) {
+	ip := clientIP(r)
+	now := s.now()
+	cutoff := now.Add(-relayAuthWindow)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ts := s.authFails[ip]
+	kept := ts[:0]
+	for _, t := range ts {
+		if t.After(cutoff) {
+			kept = append(kept, t)
+		}
+	}
+	if len(s.authFails) > 1000 {
+		for k, v := range s.authFails {
+			if len(v) == 0 || !v[len(v)-1].After(cutoff) {
+				delete(s.authFails, k)
+			}
+		}
+	}
+	s.authFails[ip] = append(kept, now)
+}
+
+// IsLoopbackAddr reports whether a host:port listen address binds only to loopback.
+func IsLoopbackAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		host = addr
+	}
+	host = strings.TrimSpace(strings.Trim(host, "[]"))
+	if host == "" {
+		return false
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// ValidateRelayConnectURL rejects plain http:// URLs unless the host is
+// loopback or allowInsecureHTTP is true.
+func ValidateRelayConnectURL(rawURL string, allowInsecureHTTP bool) error {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Host == "" {
+		return fmt.Errorf("invalid relay URL %q", rawURL)
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https":
+		return nil
+	case "http":
+		if allowInsecureHTTP || IsLoopbackAddr(u.Host) {
+			return nil
+		}
+		return fmt.Errorf("refusing plain http:// relay URL %q (use https://, a loopback address, or --allow-insecure-http)", rawURL)
+	default:
+		return fmt.Errorf("unsupported relay URL scheme %q (use https://)", u.Scheme)
+	}
+}
+
+func newRelayRequestID() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }
 
 func (s *RelayServer) authOK(r *http.Request) bool {
@@ -109,7 +229,16 @@ func (s *RelayServer) Handler() http.Handler {
 }
 
 func (s *RelayServer) handleInbound(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost || !s.authOK(r) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if s.isThrottled(r) {
+		http.Error(w, "too many failed authentication attempts", http.StatusTooManyRequests)
+		return
+	}
+	if !s.authOK(r) {
+		s.recordAuthFailure(r)
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -123,13 +252,21 @@ func (s *RelayServer) handleInbound(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "user_id and text required", http.StatusBadRequest)
 		return
 	}
-	s.mu.Lock()
-	s.seq++
-	if req.ID == "" {
-		req.ID = fmt.Sprintf("r%d", s.seq)
+	if len(s.UserTokens) > 0 {
+		if _, ok := s.UserTokens[req.UserID]; !ok {
+			http.Error(w, "unknown user", http.StatusNotFound)
+			return
+		}
 	}
+	reqID, err := newRelayRequestID()
+	if err != nil {
+		http.Error(w, "id generation failed", http.StatusInternalServerError)
+		return
+	}
+	req.ID = reqID
 	respCh := make(chan RelayResponse, 1)
-	s.inFlight[req.ID] = respCh
+	s.mu.Lock()
+	s.inFlight[req.ID] = inFlightEntry{owner: req.UserID, ch: respCh}
 	s.mu.Unlock()
 
 	defer func() {
@@ -162,12 +299,17 @@ func (s *RelayServer) handlePoll(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
+	if s.isThrottled(r) {
+		http.Error(w, "too many failed authentication attempts", http.StatusTooManyRequests)
+		return
+	}
 	uid := strings.TrimSpace(r.URL.Query().Get("user"))
 	if uid == "" {
 		http.Error(w, "user query param required", http.StatusBadRequest)
 		return
 	}
 	if !s.authUser(r, uid) {
+		s.recordAuthFailure(r)
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -188,30 +330,36 @@ func (s *RelayServer) handleReply(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
+	if s.isThrottled(r) {
+		http.Error(w, "too many failed authentication attempts", http.StatusTooManyRequests)
+		return
+	}
 	var rep RelayResponse
 	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&rep); err != nil {
 		http.Error(w, "bad json", http.StatusBadRequest)
 		return
 	}
 	uid := strings.TrimSpace(r.URL.Query().Get("user"))
-	if len(s.UserTokens) > 0 {
-		if !s.authUser(r, uid) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-	} else if !s.authOK(r) {
+	if uid == "" {
+		http.Error(w, "user query param required", http.StatusBadRequest)
+		return
+	}
+	if !s.authUser(r, uid) {
+		s.recordAuthFailure(r)
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 	s.mu.Lock()
-	ch, ok := s.inFlight[rep.ID]
-	s.mu.Unlock()
-	if !ok {
+	entry, ok := s.inFlight[rep.ID]
+	if !ok || entry.owner != uid {
+		s.mu.Unlock()
 		http.Error(w, "unknown or expired request id", http.StatusNotFound)
 		return
 	}
+	delete(s.inFlight, rep.ID)
+	s.mu.Unlock()
 	select {
-	case ch <- rep:
+	case entry.ch <- rep:
 	default:
 	}
 	w.WriteHeader(http.StatusOK)
