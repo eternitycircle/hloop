@@ -28,6 +28,7 @@ func cmdRelay(args []string) error {
 		usersFile := fs.String("users-file", "", "optional 0600 JSON file mapping immutable user_id -> per-user Bearer token")
 		tlsCert := fs.String("tls-cert", "", "path to TLS certificate PEM file")
 		tlsKey := fs.String("tls-key", "", "path to TLS private key PEM file")
+		trustedProxy := fs.String("trusted-proxy", "", "comma-separated proxy CIDRs/IPs whose X-Forwarded-For header is trusted")
 		if _, err := parseArgs(fs, rest); err != nil {
 			return err
 		}
@@ -39,6 +40,13 @@ func cmdRelay(args []string) error {
 			return fmt.Errorf("relay token is empty: pass --token or set HLOOP_RELAY_TOKEN")
 		}
 		srv := notify.NewRelayServer(tok)
+		if strings.TrimSpace(*trustedProxy) != "" {
+			proxies, err := notify.ParseTrustedProxies(*trustedProxy)
+			if err != nil {
+				return err
+			}
+			srv.TrustedProxies = proxies
+		}
 		if strings.TrimSpace(*usersFile) != "" {
 			b, err := os.ReadFile(strings.TrimSpace(*usersFile))
 			if err != nil {
