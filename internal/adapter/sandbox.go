@@ -20,6 +20,7 @@ var sensitiveEnvPrefixes = []string{
 	"HLOOP_WEBHOOK_",
 	"HLOOP_TOTP_",
 	"HLOOP_NTFY_",
+	"HLOOP_RELAY_",
 }
 
 // baseSandboxEnv is the default environment variable allowlist passed into

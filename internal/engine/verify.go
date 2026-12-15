@@ -60,20 +60,25 @@ func RunGate(ctx context.Context, g store.Gate, dir, where string, pathExtra []s
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	bin := g.Run[0]
-	// Resolve the program with the project's extra PATH entries, the way the
-	// harness itself is found.
+	augPath := adapter.AugmentedPath(pathExtra)
+	// Resolve the program with the project's extra PATH entries without
+	// mutating process-wide os.Setenv("PATH", ...).
 	if !strings.ContainsAny(bin, `/\`) {
-		old := os.Getenv("PATH")
-		os.Setenv("PATH", adapter.AugmentedPath(pathExtra))
-		if p, err := exec.LookPath(bin); err == nil {
-			bin = p
+		for _, d := range filepath.SplitList(augPath) {
+			if d == "" {
+				continue
+			}
+			cand := filepath.Join(d, bin)
+			if fi, err := os.Stat(cand); err == nil && !fi.IsDir() {
+				bin = cand
+				break
+			}
 		}
-		os.Setenv("PATH", old)
 	}
 	cmd := exec.CommandContext(ctx, bin, g.Run[1:]...)
 	adapter.PrepareCmd(cmd)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "PATH="+adapter.AugmentedPath(pathExtra), "HLOOP_GATE="+g.Name, "CI=true")
+	cmd.Env = append(adapter.SanitizeAgentEnv(os.Environ()), "PATH="+augPath, "HLOOP_GATE="+g.Name, "CI=true")
 	var buf bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &buf, &buf
 	start := time.Now()
