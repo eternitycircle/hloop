@@ -39,15 +39,18 @@ $env:HLOOP_VERSION="v0.7.0"; irm https://raw.githubusercontent.com/eternitycircl
 
 ## 2. From a release archive (offline / manual)
 
-Download the archive for your platform (`hloop_0.7.0_<os>_<arch>.tar.gz` or `.zip`) and `checksums.txt`, verify the checksum, and place the binary on your `PATH`.
+Download the archive for your platform (`hloop_<version>_<os>_<arch>.tar.gz` or `.zip`) and `checksums.txt`, verify the checksum and GitHub build provenance attestation, and place the binary on your `PATH`.
 
-**Linux / macOS:**
+> **Note:** `checksums.txt` verifies download integrity only (that the file was not corrupted in transit); it does not by itself prove who built the archive. Use `gh attestation verify` to verify that the archive was built by the official GitHub Actions release workflow.
+
+**Verify provenance & checksum (Linux / macOS):**
 
 ```sh
+gh attestation verify hloop_<version>_linux_amd64.tar.gz --repo eternitycircle/hloop
 sha256sum -c --ignore-missing checksums.txt
-tar -xzf hloop_0.7.0_linux_amd64.tar.gz        # darwin_arm64 (Apple Silicon), darwin_amd64, linux_arm64
+tar -xzf hloop_<version>_linux_amd64.tar.gz        # darwin_arm64 (Apple Silicon), darwin_amd64, linux_arm64
 mkdir -p ~/.local/bin
-install -m 0755 hloop_0.7.0_linux_amd64/hloop ~/.local/bin/hloop
+install -m 0755 hloop_<version>_linux_amd64/hloop ~/.local/bin/hloop
 export PATH="$HOME/.local/bin:$PATH"           # add to ~/.profile or ~/.zshrc to keep it
 ```
 
