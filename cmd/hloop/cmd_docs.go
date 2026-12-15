@@ -105,6 +105,8 @@ Flags:
   --adapter <name>     default harness adapter (e.g. agy, claude-code, codex)
   --tier <tier>        default model tier (fast, standard, critical, or none)
   --agents <list>      comma-separated extra agents (e.g. reviewer, or none)
+  --sandbox <mode>     default sandbox mode (docker, bwrap, or none)
+  --skip-permissions   allow harness --dangerously-skip-permissions
   --project            apply to the current project instead of global defaults
   --show               show current configuration without modifying anything
   -C <dir|name>        target project (used with --project)
@@ -131,8 +133,8 @@ Usage:
 	"relay": `hloop relay - self-hosted multi-user relay for one shared workspace bot
 
 Usage:
-  hloop relay serve [--listen :8787] [--token env:HLOOP_RELAY_TOKEN] [--users-file users.json]
-  hloop relay connect --url <https://...> --token <tok|env:VAR> --user <slack:U...> [--save=true]
+  hloop relay serve [--listen 127.0.0.1:8787] [--token env:HLOOP_RELAY_TOKEN] [--users-file users.json] [--tls-cert cert.pem --tls-key key.pem]
+  hloop relay connect --url <https://...> --token <tok|env:VAR> --user <slack:U...> [--allow-insecure-http] [--save=true]
   hloop relay status
 
 See docs/SELF_HOSTED_RELAY.md for 2-3 developer and enterprise setup guides.
@@ -146,6 +148,7 @@ Usage:
 Common keys:
   tdd                          on | off
   max_turns_per_run            integer (default 25)
+  max_budget_usd               float USD spend cap (0 disables)
   sandbox.mode                 none | docker | bwrap
   sandbox.image                container image for docker mode
   sandbox.network              none | bridge

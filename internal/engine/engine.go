@@ -408,6 +408,10 @@ func (e *Engine) runAgentWith(ctx context.Context, name string, turn int, cur *s
 	if ag.Tier != "" && len(ad.TierArgs(ag.Tier)) == 0 {
 		e.logf("note: adapter %s defines no %q tier; using the harness default model", ad.Name, ag.Tier)
 	}
+	if st := e.P.LoadState(); store.BudgetExceeded(st.SpentUSD, e.Cfg.Limits.MaxBudgetUSD) {
+		e.logf("budget limit reached ($%.2f / $%.2f); stopping", st.SpentUSD, e.Cfg.Limits.MaxBudgetUSD)
+		return adapter.Result{Class: "error", ExitCode: -1, Err: fmt.Errorf("budget limit reached ($%.2f / $%.2f)", st.SpentUSD, e.Cfg.Limits.MaxBudgetUSD)}
+	}
 	e.logf("running agent %q via %s (log: %s)", name, ad.Name, relOr(e.P.Root, logPath))
 	if ag.Session == "continue" && len(ad.Continue) > 0 {
 		opts.Continue = true
@@ -417,6 +421,9 @@ func (e *Engine) runAgentWith(ctx context.Context, name string, turn int, cur *s
 		e.logf("continuing the previous session failed; starting a fresh one")
 		opts.Continue = false
 		res = ad.Run(ctx, opts)
+	}
+	if cost, ok := store.ParseCostUSD(res.Tail); ok && cost > 0 {
+		_ = e.P.UpdateState(func(s *store.State) { s.SpentUSD += cost })
 	}
 	e.logf("agent %q finished: %s in %s", name, res.Class, res.Duration.Round(time.Second))
 

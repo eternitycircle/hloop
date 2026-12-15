@@ -17,7 +17,7 @@ import (
 
 func cmdRelay(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: hloop relay serve [--listen :8787] [--token env:HLOOP_RELAY_TOKEN] | connect [--url ...] [--token ...] [--user slack:U...] | status")
+		return fmt.Errorf("usage: hloop relay serve [--listen 127.0.0.1:8787] [--token env:HLOOP_RELAY_TOKEN] [--users-file users.json] [--tls-cert cert.pem --tls-key key.pem] | connect [--url ...] [--token ...] [--user slack:U...] [--allow-insecure-http] | status")
 	}
 	sub, rest := args[0], args[1:]
 	switch sub {

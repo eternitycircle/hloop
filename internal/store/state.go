@@ -14,6 +14,7 @@ import (
 type State struct {
 	Status              string     `json:"status"` // idle | running | error | rate_limited | blocked | done
 	Paused              bool       `json:"paused"`
+	SpentUSD            float64    `json:"spent_usd,omitempty"`
 	UpdatedAt           time.Time  `json:"updated_at"`
 	LastRunStart        *time.Time `json:"last_run_start,omitempty"`
 	LastRunEnd          *time.Time `json:"last_run_end,omitempty"`

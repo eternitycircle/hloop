@@ -174,8 +174,9 @@ type Limits struct {
 	TurnPauseSeconds        int `json:"turn_pause_seconds"`
 	RateLimitBackoffMinutes int `json:"rate_limit_backoff_minutes"`
 	MaxConsecutiveFailures  int `json:"max_consecutive_failures"`
-	AgentTimeoutMinutes     int `json:"agent_timeout_minutes"`
-	MaxStalledTurns         int `json:"max_stalled_turns"` // turns on one task without finishing it before asking a human; 0 disables
+	AgentTimeoutMinutes     int     `json:"agent_timeout_minutes"`
+	MaxStalledTurns         int     `json:"max_stalled_turns"`        // turns on one task without finishing it before asking a human; 0 disables
+	MaxBudgetUSD            float64 `json:"max_budget_usd,omitempty"` // 0 disables budget stop
 }
 
 // Agent is one participant in the project's pipeline.

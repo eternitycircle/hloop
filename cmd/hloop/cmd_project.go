@@ -535,6 +535,12 @@ func cmdConfig(args []string) error {
 			return fmt.Errorf("max_turns_per_run must be at least 1")
 		}
 		cfg.Limits.MaxTurnsPerRun = n
+	case "max_budget_usd":
+		v, err := strconv.ParseFloat(strings.TrimSpace(val), 64)
+		if err != nil || v < 0 {
+			return fmt.Errorf("max_budget_usd must be a non-negative number")
+		}
+		cfg.Limits.MaxBudgetUSD = v
 	case "turn_pause_seconds":
 		n, err := atoi()
 		if err != nil {
