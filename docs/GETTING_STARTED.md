@@ -23,7 +23,7 @@ If you want to try `hloop` on a repository in a single command without running `
 hloop run "fix the failing tests"
 ```
 
-`hloop` detects your installed harness (or uses your global default), adds a test gate if it finds `go.mod`, `package.json`, `pyproject.toml`, `pytest.ini`, or `Cargo.toml`, initializes and trusts `.loop/`, creates a `hloop/quick-<timestamp>` branch if you are on `main` or `master`, queues the task, and starts the loop.
+`hloop` detects your installed harness (or uses your global default), adds a test gate if it finds `go.mod`, `package.json`, `pyproject.toml`, `pytest.ini`, or `Cargo.toml`, initializes and trusts `.loop/`, warns if you have uncommitted changes, creates a `hloop/quick-<timestamp>` branch whenever `HEAD` is not already on an `hloop/*` branch, queues the task, and starts the loop. Note that auto-detected test gates run on the host outside the agent sandbox.
 
 For full control over setup, gates, specs, and agents, follow the guided steps below.
 

@@ -5,16 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.8.2] - 2026-12-15
+
+### Added
+- **Budget tracking commands and config**: Wired `limits.max_budget_usd` into `hloop config set` and the loop engine, added `cost_json_key` on adapters for structured JSON spend reporting, and added `hloop budget status` and audit-logged human-only `hloop budget reset`.
+- **Reverse-proxy throttling for `hloop relay serve`**: Added `--trusted-proxy <CIDR[,CIDR...]>` so authentication-failure rate limiting uses the right-most untrusted `X-Forwarded-For` address when requests arrive from a trusted proxy.
+- **GitHub import author filtering**: Added `github.trusted_authors` in `.loop/config.json`, repeatable `--allow-author <login>`, and `--all-authors` flags on `hloop github import`.
+- **Release build provenance attestation**: Added `actions/attest-build-provenance` to the release workflow so downloaded archives can be verified with `gh attestation verify`.
+
+### Changed
+- **Zero-config safety warnings and branching**: Zero-config `hloop run "<prompt>"` now creates a throwaway `hloop/quick-*` branch whenever `HEAD` is not already on an `hloop/*` branch (including detached `HEAD`), warns on uncommitted changes, and notes that auto-detected test gates run on the host outside the sandbox.
+- **Doctor and approval diagnostics**: `hloop doctor` now checks `.git` sandbox protection, warns when `sandbox.network` is not `none`, and warns when `max_budget_usd` is set on an adapter without `cost_json_key`. `hloop task approve` now prints the task's `source` and `detail`.
+- **Inline CLI help**: Synced `hloop help setup`, `hloop help relay`, and `hloop help config` summaries with sandbox, TLS, and `max_budget_usd` options.
+
+### Fixed
+- **Windows file-lock retries**: `withFileLock` now retries transient `Access is denied` errors on delete-pending lock files on Windows.
 
 ### Security
-- **Sandbox `.git` protection & hardened host `git` invocations (Round 2 W1):** A sandboxed agent could previously write `core.fsmonitor` or hooks into `.git/config` / `.git/hooks`, causing `hloop`'s own host `git` commands to execute attacker commands outside the sandbox. `bwrap` and `docker` sandboxes now bind `.git/config` and `.git/hooks` (including worktree/submodule `gitdir`/`commondir`) read-only, all non-test `git` calls route through a single hardened helper (`store.GitCommand` with `core.fsmonitor=false`, `core.hooksPath=<DevNull>`, `protocol.ext.allow=never`, and `--no-ext-diff --no-textconv`), and `hloop doctor` verifies `.git` protection inside the sandbox.
-- **Scrubbed gate environments & race-free PATH resolution (Round 2 W2):** `RunGate` previously passed the full host environment (including `HLOOP_*` notification, relay, and TOTP secrets) to gate commands and mutated process-wide `PATH` via `os.Setenv`. Gates now use `adapter.SanitizeAgentEnv` (also stripping `HLOOP_RELAY_*`) and resolve `PATH` without mutating process state.
-- **Untrusted GitHub issue import hardening (Round 2 W3):** `hloop github import` now always creates imported issues as `proposed` regardless of `remote_tasks`, filters by `github.trusted_authors` / `--allow-author` (with `--all-authors` marking untrusted authors), strips NUL/control characters, caps titles (200 chars) and bodies (4000 chars), separates `gh` stdout/stderr, and deduplicates by issue URL.
-- **Structured-only budget tracking & `hloop budget` command (Round 2 W4):** Replaced free-text cost scraping (which could be spoofed by agent prose and missed JSON output) with `store.ParseStructuredCostUSD` gated on an adapter's declared `cost_json_key`. Added warnings when `max_budget_usd` is set on adapters without a cost source, plus `hloop budget status` and audit-logged `hloop budget reset`.
-- **Relay trusted-proxy throttling & auth-before-decode (Round 2 W5):** Added `--trusted-proxy <CIDR[,CIDR...]>` to `hloop relay serve` (using the right-most untrusted `X-Forwarded-For` entry only when the connection comes from a trusted proxy) so one client's auth failures behind a reverse proxy cannot lock out other clients, and moved `/v1/reply` authentication ahead of JSON body decoding.
-- **CI, release & supply-chain hardening (Round 2 W6):** Pinned all GitHub Actions in `.github/workflows/*.yml` to full 40-character commit SHAs (enforced by `TestWorkflowActionsPinnedToFullSHA`), added `permissions: contents: read` and `govulncheck@v1.11.0` to CI, switched CI/release builds to `go-version: stable` (keeping a `1.24` min-Go build job), added `actions/attest-build-provenance` to releases, and added CodeQL and Dependabot workflows.
-- **Zero-config safety warnings, doctor network note & security docs alignment (Round 2 W7):** Zero-config `hloop run "<prompt>"` now creates a throwaway `hloop/quick-*` branch whenever the current branch is not already `hloop/*` (including detached HEAD), warns on uncommitted changes, and notes that auto-detected test gates run on the host outside the sandbox. `hloop doctor` warns when `sandbox.network` is not `none`, and `SECURITY.md` / `docs/reference/10-safety.md` document what runs on the host and all Round 2 protections.
+- **Sandbox `.git` protection and hardened host `git` invocations**: `bwrap` and `docker` sandboxes now mount `.git/config`, `.git/config.worktree`, and `.git/hooks` (including worktree/submodule `gitdir`/`commondir`) read-only, all non-test `git` calls route through `store.GitCommand` (`core.fsmonitor=false`, `core.hooksPath=<DevNull>`, `protocol.ext.allow=never`, `--no-ext-diff --no-textconv`), and `hloop doctor` verifies `.git` protection inside the sandbox.
+- **Scrubbed gate environments and race-free `PATH` resolution**: Verification gates now use `adapter.SanitizeAgentEnv` (also stripping `HLOOP_RELAY_*`) and resolve `PATH` without mutating process-wide `os.Setenv`.
+- **Untrusted GitHub issue import hardening**: `hloop github import` now always creates imported issues as `proposed` regardless of `remote_tasks`, defaults to repository `OWNER` or configured trusted authors (with `--all-authors` tagging untrusted authors), strips NUL/control characters, caps titles (200 chars) and bodies (4000 chars), separates `gh` stdout/stderr, deduplicates by issue URL, and frames GitHub issue text as untrusted data in agent prompts.
+- **Structured-only budget tracking**: Replaced free-text cost scraping (which could be spoofed by agent prose) with `store.ParseStructuredCostUSD` gated on an adapter's declared `cost_json_key`, and added warnings when `max_budget_usd` is unenforced.
+- **Relay auth-before-decode and multi-header XFF**: Moved `/v1/reply` authentication ahead of JSON body decoding and joined all `X-Forwarded-For` header values for trusted-proxy throttling.
+- **CI, release, and supply-chain hardening**: Pinned all GitHub Actions in `.github/workflows/*.yml` to full 40-character commit SHAs (enforced by `TestWorkflowActionsPinnedToFullSHA`), added `permissions: contents: read` and `govulncheck@v1.11.0` to CI, switched CI/release builds to `go-version: stable` (keeping a `1.24` min-Go build job), and added CodeQL and Dependabot workflows.
 
 ## [0.8.0] - 2026-12-14
 

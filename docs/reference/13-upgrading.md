@@ -10,6 +10,10 @@ hloop doctor
 
 Use `--refresh-prompts` unless you edited `prompts/builder.md`, `reviewer.md`, `planner.md`, `spec-writer.md` or `interviewer.md` yourself; then compare by hand. The prompts are what teach agents about new features.
 
+## From 0.8.0 to 0.8.2
+
+Nothing to migrate; existing `.loop/` projects load unchanged. New: `max_budget_usd` and `hloop budget status|reset` (structured JSON `cost_json_key` only), `hloop relay serve --trusted-proxy <CIDR>`, `hloop github import --allow-author` / `--all-authors` and `github.trusted_authors`, SLSA release build provenance (`gh attestation verify`), read-only `.git` sandbox protection + hardened host `git` calls, scrubbed verification gate environments, and a Windows file-lock retry fix. Note that `hloop github import` now always creates imported issues as `proposed` (regardless of `remote_tasks`) and filters to repository owners or trusted authors by default, and zero-config `hloop run "<prompt>"` now branches off any non-`hloop/*` branch.
+
 ## From 0.7.0 to 0.8.0
 
 Nothing to migrate; existing `.loop/` projects load unchanged and legacy `trust.json` entries upgrade transparently to canonical `v2:` fingerprints on first check. New: zero-config `hloop run "<prompt>"`, `hloop doctor --fix`, `hloop ui`, `hloop github import|pr`, `hloop mcp serve`, `sandbox.env`/`sandbox.mounts` and `doctor` sandbox self-test, native relay TLS (`--tls-cert`/`--tls-key`), and TOTP `/note` gating + replay protection. Note that `hloop relay serve` now defaults to `127.0.0.1:8787` and `hloop relay connect` requires `https://` for non-loopback URLs unless `--allow-insecure-http` is passed.

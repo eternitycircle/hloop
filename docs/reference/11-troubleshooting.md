@@ -19,5 +19,8 @@ Start with `hloop doctor` (or `hloop doctor --fix` to add a detected test gate a
 | notification channel silently skipped or refused | blocked by `HLOOP_ALLOWED_CHANNELS` or `hloop notify policy` | check `hloop notify policy show` and your environment variables |
 | `sandbox.mode` fails to start or fails `doctor` self-test | `docker` or `bwrap` missing, image not pulled, missing `sandbox.env`, overlapping `sandbox.mounts`, or `sandbox.network none` blocks API calls | run `hloop doctor`, check `sandbox.image`/`sandbox.env`, or set `hloop config set sandbox.network bridge` |
 | `hloop relay connect` refuses `http://` URL | non-loopback relay URLs require HTTPS | serve with TLS (`--tls-cert`/`--tls-key` or reverse proxy) and use `https://`, or pass `--allow-insecure-http` |
+| `hloop relay serve` returns `429` for everyone behind a proxy | `X-Forwarded-For` is ignored unless the proxy is trusted | pass `--trusted-proxy <CIDR>` to `hloop relay serve` |
+| `hloop github import` skips issues | author is not the repo owner or in `github.trusted_authors` | pass `--allow-author <login>` or `--all-authors`, then review with `hloop task approve <ID>` |
+| `max_budget_usd` warning ("NOT enforced") or budget reached | adapter has no `cost_json_key`, or recorded spend reached the cap | use harness budget flags via `extra_args`, or inspect/reset with `hloop budget status` / `hloop budget reset` |
 
 Logs: `.loop/runs/hloop.log` (the loop), `.loop/runs/<time>-t<turn>-<agent>.log` (each agent session), and `.loop/audit.jsonl` (remote commands, 2FA, and trust events). They are private (`0600`) and not committed. See `docs/TROUBLESHOOTING.md` for more symptoms and the FAQ.

@@ -65,8 +65,9 @@ Every command accepts `-C <dir-or-project-name>` to act on a project other than 
 |---|---|
 | `hloop run ["PROMPT"] [--max-turns N] [--force] [--quiet]` | run the loop now (with a prompt: zero-config init + branch + queue + run) |
 | `hloop ui [--listen 127.0.0.1:8788]` | local loopback-only Kanban web dashboard (`/`, `/api/status`) |
-| `hloop github import [--label L] [--limit 10] \| pr [--draft] [--base main]` | import open GitHub issues or create a PR via `gh` |
+| `hloop github import [--label L] [--limit 10] [--allow-author LOGIN] [--all-authors] \| pr [--draft] [--base main]` | import open GitHub issues as `proposed` or create a PR via `gh` |
 | `hloop mcp serve` | read-only stdio MCP server (`hloop_status`, `hloop_tasks`) |
+| `hloop budget status \| reset` | inspect or reset cumulative structured USD spend |
 | `hloop status [--all] [--json]` | where things stand |
 | `hloop pause` / `resume` | stop / continue (resume also clears backoff and failure counters) |
 | `hloop logs [-f] [-n N] [--agent]` | loop log, or the latest agent output |
@@ -106,7 +107,7 @@ Every command accepts `-C <dir-or-project-name>` to act on a project other than 
 | `hloop notify policy allow\|disable\|clear\|show` | restrict allowed notification channels |
 | `hloop notify role set\|list\|remove` | RBAC roles (`viewer`/`approver`/`admin`) by immutable user ID |
 | `hloop notify service install\|remove` | keep the chat listener running |
-| `hloop relay serve\|connect\|status` | self-hosted multi-user relay for one shared workspace bot |
+| `hloop relay serve [--trusted-proxy CIDR,...] \| connect \| status` | self-hosted multi-user relay for one shared workspace bot |
 
 ## Configuration
 
@@ -116,6 +117,7 @@ Every command accepts `-C <dir-or-project-name>` to act on a project other than 
 |---|---|---|
 | `name` | folder name | project name |
 | `max_turns_per_run` | 25 | turns before a run stops |
+| `max_budget_usd` | 0 | USD spend cap (0 disables; requires adapter `cost_json_key`) |
 | `turn_pause_seconds` | 5 | pause between turns |
 | `rate_limit_backoff_minutes` | 300 | wait after the harness quota runs out |
 | `max_consecutive_failures` | 2 | harness failures before the run stops |

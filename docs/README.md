@@ -39,5 +39,6 @@ These 13 pages are embedded in the binary for offline use via `hloop docs [topic
 ## Releases
 
 - [Changelog](../CHANGELOG.md) — Complete version history in Keep a Changelog format.
+- [v0.8.2 Release Notes](releases/v0.8.2.md) — Sandbox `.git` protection, scrubbed gate env, GitHub import hardening, structured budget tracking (`hloop budget`), relay `--trusted-proxy`, build provenance, and Windows lock-file fix (2026-12-15).
 - [v0.8.0 Release Notes](releases/v0.8.0.md) — Zero-config `hloop run`, `doctor --fix`, `hloop ui`, `hloop github`, `hloop mcp serve`, and security hardening (2026-12-14).
 - [v0.7.0 Release Notes](releases/v0.7.0.md) — First formal release (2026-12-14).

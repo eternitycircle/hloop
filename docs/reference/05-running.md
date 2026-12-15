@@ -4,7 +4,7 @@
 
 ```sh
 hloop run                   # until done, blocked, out of quota, or the turn cap (default 25)
-hloop run "fix the tests"   # zero-config: initializes .loop/ if missing, branches off main/master, queues and runs
+hloop run "fix the tests"   # zero-config: initializes .loop/ if missing, branches off any non-hloop/* branch, queues and runs
 hloop run --max-turns 3
 hloop run --force           # ignore a rate-limit backoff
 hloop logs -f               # follow the loop log
@@ -29,7 +29,7 @@ Each turn:
 | `done` | no tasks left | add more, or relax |
 | `blocked` | an open blocker needs you | `hloop blocker list`, then `hloop blocker resolve B2 --answer "..."` (the loop resumes by itself) |
 | `rate_limited` | the harness quota ran out | nothing: it retries after the backoff (default 300 minutes) |
-| `error` | the harness failed twice in a row, or a setup problem | `hloop logs --agent`, `hloop doctor`, then `hloop resume` |
+| `error` | the harness failed twice in a row, hit `max_budget_usd`, or hit a setup problem | `hloop logs --agent`, `hloop doctor`, `hloop budget status`, then `hloop resume` |
 | `max_turns` | the per-run cap was reached | the next scheduled run continues |
 | `paused` | you paused it | `hloop resume` |
 

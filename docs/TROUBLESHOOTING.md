@@ -96,9 +96,24 @@ Start every diagnosis with `hloop doctor` (or `hloop doctor --fix` to automatica
 - **Cause**: Non-loopback relay connections require `https://` so Bearer tokens are not sent in cleartext.
 - **Fix**: Put TLS in front of `hloop relay serve` (or pass `--tls-cert` and `--tls-key` directly) and connect with `https://`. Only pass `--allow-insecure-http` if you are on a trusted private transport.
 
-### `hloop github import` or `hloop github pr` fails
-- **Cause**: The GitHub CLI (`gh`) is not installed, not authenticated (`gh auth status`), or `--limit` is outside `1`–`100`.
-- **Fix**: Install and authenticate `gh` (`gh auth login`), then retry. Imported issues are held as `proposed` unless `remote_tasks` is set to `auto`.
+### `hloop relay serve` returns `429` for all users behind a reverse proxy
+- **Cause**: By default `hloop relay serve` ignores `X-Forwarded-For` and throttles by the direct remote IP, so all requests behind a proxy share one throttle bucket.
+- **Fix**: Pass your reverse proxy's IP or CIDR to `--trusted-proxy`:
+  ```sh
+  hloop relay serve --listen 127.0.0.1:8787 --token env:HLOOP_RELAY_TOKEN --trusted-proxy 127.0.0.1/32
+  ```
+
+### `hloop github import` or `hloop github pr` fails or skips issues
+- **Cause**: The GitHub CLI (`gh`) is not installed, not authenticated (`gh auth status`), `--limit` is outside `1`–`100`, or the issues were opened by authors outside the trusted allowlist.
+- **Fix**: Install and authenticate `gh` (`gh auth login`), then retry. By default `hloop github import` only imports issues from the repository owner or logins listed in `github.trusted_authors` in `.loop/config.json` (or `--allow-author <login>`), and always creates them as `proposed` regardless of `remote_tasks`. Pass `--all-authors` to import issues from any author (tagged as untrusted), then review and approve with `hloop task approve <ID>`.
+
+### `max_budget_usd` warning ("NOT enforced") or run stops at budget limit
+- **Cause**: `hloop` only parses structured JSON cost output from adapters that declare `cost_json_key` (never free-text prose). If `spent_usd` reaches `max_budget_usd`, the loop stops before starting the next turn.
+- **Fix**: If your adapter has no `cost_json_key`, configure your harness's own budget flags via `extra_args` or define a custom adapter with JSON output and `cost_json_key`. To inspect or clear recorded spend after reviewing usage:
+  ```sh
+  hloop budget status
+  hloop budget reset
+  ```
 
 ### Where to find logs
 - Loop log: `.loop/runs/hloop.log`
@@ -121,7 +136,7 @@ Prompts, `config.json`, `GUARDRAILS.md`, and `.loop/adapters/` are included in t
 No. All 13 reference pages in `docs/reference/` are embedded into the `hloop` binary. Run `hloop docs`, `hloop docs <topic>`, or `hloop docs find <word>` offline.
 
 ### How do I avoid storing bot tokens or webhook URLs in plaintext?
-Set any secret field in `~/.config/harness-loop/notify.json` to `env:VAR_NAME` (for example `"webhook_url": "env:HLOOP_SLACK_WEBHOOK"`). `hloop` resolves the environment variable at runtime and strips `HLOOP_*` notification and 2FA secret variables before launching agent subprocesses.
+Set any secret field in `~/.config/harness-loop/notify.json` to `env:VAR_NAME` (for example `"webhook_url": "env:HLOOP_SLACK_WEBHOOK"`). `hloop` resolves the environment variable at runtime and strips `HLOOP_*` notification, relay, and 2FA secret variables before launching agent subprocesses and verification gates.
 
 ### How can multiple developers share one Slack, Discord, or Teams bot?
 Run `hloop relay serve` on a shared VM or container behind TLS, optionally with `--users-file users.json` for per-user Bearer token isolation, and have each developer connect outbound with `hloop relay connect`. See [SELF_HOSTED_RELAY.md](SELF_HOSTED_RELAY.md).

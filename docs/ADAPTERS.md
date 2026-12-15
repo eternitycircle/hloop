@@ -146,6 +146,7 @@ Lookup order: the project's `.loop/adapters/`, then your user folder, then the b
   },
   "rate_limit_patterns": ["out of credits"],
   "skips_permissions": true,
+  "cost_json_key": "total_cost_usd",
   "os": ["linux", "darwin"],
   "docs": "https://mytool.example/docs/headless",
   "auth": "Run `mytool login` once.",
@@ -168,6 +169,7 @@ Lookup order: the project's `.loop/adapters/`, then your user folder, then the b
 | `tiers` | no | Maps model tier names (`fast`, `standard`, `critical`) to extra CLI arguments (for example `{"fast": ["--model", "haiku"]}`). |
 | `rate_limit_patterns` | no | Extra text that means "usage limit reached". A run counts as rate-limited only when it exits non-zero **and** its last output contains one of these or a built-in pattern. The loop then waits and retries instead of failing. |
 | `skips_permissions` | no | `true` if the unattended mode disables approval prompts. Triggers a warning in `hloop doctor`. |
+| `cost_json_key` | no | JSON key for structured USD spend reporting (for example `total_cost_usd`). When set and the harness emits a JSON object as its output or last non-empty line, `hloop` tracks cumulative spend for `max_budget_usd` and `hloop budget status`. |
 | `os` | no | Operating systems it supports. hloop warns on others. |
 | `docs`, `auth` | no | Shown when the harness is missing or fails, so the next person knows what to do. |
 | `status`, `notes` | no | Informational. |
