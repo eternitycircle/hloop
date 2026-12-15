@@ -3,7 +3,9 @@ package notify
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -34,6 +36,11 @@ type pendingRelay struct {
 	resp chan RelayResponse
 }
 
+type inFlightEntry struct {
+	owner string
+	ch    chan RelayResponse
+}
+
 // RelayServer is a lightweight, zero-dependency HTTP router that lets one
 // workspace bot serve multiple developers' separate hloop instances.
 // Each user's laptop connects outbound via long-poll (works behind NAT/firewalls)
@@ -44,16 +51,23 @@ type RelayServer struct {
 
 	mu       sync.Mutex
 	queues   map[string]chan pendingRelay
-	inFlight map[string]chan RelayResponse
-	seq      int64
+	inFlight map[string]inFlightEntry
 }
 
 func NewRelayServer(token string) *RelayServer {
 	return &RelayServer{
 		Token:    token,
 		queues:   make(map[string]chan pendingRelay),
-		inFlight: make(map[string]chan RelayResponse),
+		inFlight: make(map[string]inFlightEntry),
 	}
+}
+
+func newRelayRequestID() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }
 
 func (s *RelayServer) authOK(r *http.Request) bool {
@@ -123,13 +137,15 @@ func (s *RelayServer) handleInbound(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "user_id and text required", http.StatusBadRequest)
 		return
 	}
-	s.mu.Lock()
-	s.seq++
-	if req.ID == "" {
-		req.ID = fmt.Sprintf("r%d", s.seq)
+	reqID, err := newRelayRequestID()
+	if err != nil {
+		http.Error(w, "id generation failed", http.StatusInternalServerError)
+		return
 	}
+	req.ID = reqID
 	respCh := make(chan RelayResponse, 1)
-	s.inFlight[req.ID] = respCh
+	s.mu.Lock()
+	s.inFlight[req.ID] = inFlightEntry{owner: req.UserID, ch: respCh}
 	s.mu.Unlock()
 
 	defer func() {
@@ -194,24 +210,25 @@ func (s *RelayServer) handleReply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uid := strings.TrimSpace(r.URL.Query().Get("user"))
-	if len(s.UserTokens) > 0 {
-		if !s.authUser(r, uid) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-	} else if !s.authOK(r) {
+	if uid == "" {
+		http.Error(w, "user query param required", http.StatusBadRequest)
+		return
+	}
+	if !s.authUser(r, uid) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 	s.mu.Lock()
-	ch, ok := s.inFlight[rep.ID]
-	s.mu.Unlock()
-	if !ok {
+	entry, ok := s.inFlight[rep.ID]
+	if !ok || entry.owner != uid {
+		s.mu.Unlock()
 		http.Error(w, "unknown or expired request id", http.StatusNotFound)
 		return
 	}
+	delete(s.inFlight, rep.ID)
+	s.mu.Unlock()
 	select {
-	case ch <- rep:
+	case entry.ch <- rep:
 	default:
 	}
 	w.WriteHeader(http.StatusOK)
