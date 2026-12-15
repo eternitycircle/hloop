@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -537,7 +536,7 @@ var manifestNames = []string{
 }
 
 func gitIn(dir string, args ...string) string {
-	cmd := exec.Command("git", args...)
+	cmd := store.GitCommand(dir, args...)
 	cmd.Dir = dir
 	var out bytes.Buffer
 	cmd.Stdout = &out

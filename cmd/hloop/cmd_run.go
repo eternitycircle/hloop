@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"sort"
@@ -84,6 +83,7 @@ func cmdRun(args []string) error {
 					if serr := p.SaveConfig(cfg); serr != nil {
 						return serr
 					}
+					fmt.Printf("Detected test gate %q (%s) — note: gates run on the host outside the agent sandbox.\n", gate.Name, strings.Join(gate.Run, " "))
 				}
 			}
 			if _, rerr := store.Register(ans.Name, abs); rerr != nil {
@@ -93,11 +93,14 @@ func cmdRun(args []string) error {
 				return terr
 			}
 			if engine.IsGitRepo(abs) {
-				if br, berr := exec.Command("git", "-C", abs, "rev-parse", "--abbrev-ref", "HEAD").Output(); berr == nil {
+				if stOut, serr := store.GitCommand(abs, "status", "--porcelain").Output(); serr == nil && strings.TrimSpace(string(stOut)) != "" {
+					fmt.Println("Warning: working tree has uncommitted changes; consider committing or stashing them first.")
+				}
+				if br, berr := store.GitCommand(abs, "rev-parse", "--abbrev-ref", "HEAD").Output(); berr == nil {
 					cur := strings.TrimSpace(string(br))
-					if cur == "main" || cur == "master" {
+					if !strings.HasPrefix(cur, "hloop/") {
 						branch := "hloop/quick-" + time.Now().Format("20060102-150405")
-						if out, cerr := exec.Command("git", "-C", abs, "checkout", "-b", branch).CombinedOutput(); cerr != nil {
+						if out, cerr := store.GitCommand(abs, "checkout", "-b", branch).CombinedOutput(); cerr != nil {
 							return fmt.Errorf("create throwaway branch %s: %v: %s", branch, cerr, strings.TrimSpace(string(out)))
 						}
 						fmt.Printf("Created throwaway branch %s\n", branch)

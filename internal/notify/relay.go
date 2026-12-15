@@ -47,9 +47,10 @@ type inFlightEntry struct {
 // Each user's laptop connects outbound via long-poll (works behind NAT/firewalls)
 // and only ever receives messages addressed to their own immutable UserID.
 type RelayServer struct {
-	Token      string            // Bearer token for /v1/inbound (and fallback for /v1/poll if UserTokens is empty)
-	UserTokens map[string]string // optional per-user Bearer tokens: userID -> token (prevents cross-user polling)
-	Now        func() time.Time  // clock override for tests
+	Token          string            // Bearer token for /v1/inbound (and fallback for /v1/poll if UserTokens is empty)
+	UserTokens     map[string]string // optional per-user Bearer tokens: userID -> token (prevents cross-user polling)
+	TrustedProxies []*net.IPNet      // optional proxy CIDRs whose X-Forwarded-For header is trusted
+	Now            func() time.Time  // clock override for tests
 
 	mu        sync.Mutex
 	queues    map[string]chan pendingRelay
@@ -79,17 +80,78 @@ func (s *RelayServer) now() time.Time {
 	return time.Now()
 }
 
-func clientIP(r *http.Request) string {
-	// Always use the connection's remote address; never trust X-Forwarded-For.
+// ParseTrustedProxies parses a comma-separated list of CIDRs (or bare IPs).
+func ParseTrustedProxies(raw string) ([]*net.IPNet, error) {
+	var out []*net.IPNet
+	for _, part := range strings.Split(raw, ",") {
+		p := strings.TrimSpace(part)
+		if p == "" {
+			continue
+		}
+		if !strings.Contains(p, "/") {
+			ip := net.ParseIP(p)
+			if ip == nil {
+				return nil, fmt.Errorf("invalid trusted proxy IP/CIDR %q", p)
+			}
+			bits := 128
+			if ip.To4() != nil {
+				bits = 32
+			}
+			out = append(out, &net.IPNet{IP: ip, Mask: net.CIDRMask(bits, bits)})
+			continue
+		}
+		_, ipnet, err := net.ParseCIDR(p)
+		if err != nil {
+			return nil, fmt.Errorf("invalid trusted proxy CIDR %q: %w", p, err)
+		}
+		out = append(out, ipnet)
+	}
+	return out, nil
+}
+
+func (s *RelayServer) isTrustedProxyIP(ipStr string) bool {
+	if len(s.TrustedProxies) == 0 {
+		return false
+	}
+	ip := net.ParseIP(strings.TrimSpace(ipStr))
+	if ip == nil {
+		return false
+	}
+	for _, cidr := range s.TrustedProxies {
+		if cidr.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *RelayServer) clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
+	}
+	if !s.isTrustedProxyIP(host) {
+		return host
+	}
+	xff := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
+	if xff == "" {
+		return host
+	}
+	parts := strings.Split(xff, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		cand := strings.TrimSpace(parts[i])
+		if cand == "" {
+			continue
+		}
+		if !s.isTrustedProxyIP(cand) {
+			return cand
+		}
 	}
 	return host
 }
 
 func (s *RelayServer) isThrottled(r *http.Request) bool {
-	ip := clientIP(r)
+	ip := s.clientIP(r)
 	cutoff := s.now().Add(-relayAuthWindow)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -109,7 +171,7 @@ func (s *RelayServer) isThrottled(r *http.Request) bool {
 }
 
 func (s *RelayServer) recordAuthFailure(r *http.Request) {
-	ip := clientIP(r)
+	ip := s.clientIP(r)
 	now := s.now()
 	cutoff := now.Add(-relayAuthWindow)
 	s.mu.Lock()
@@ -334,11 +396,6 @@ func (s *RelayServer) handleReply(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "too many failed authentication attempts", http.StatusTooManyRequests)
 		return
 	}
-	var rep RelayResponse
-	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&rep); err != nil {
-		http.Error(w, "bad json", http.StatusBadRequest)
-		return
-	}
 	uid := strings.TrimSpace(r.URL.Query().Get("user"))
 	if uid == "" {
 		http.Error(w, "user query param required", http.StatusBadRequest)
@@ -347,6 +404,11 @@ func (s *RelayServer) handleReply(w http.ResponseWriter, r *http.Request) {
 	if !s.authUser(r, uid) {
 		s.recordAuthFailure(r)
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	var rep RelayResponse
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&rep); err != nil {
+		http.Error(w, "bad json", http.StatusBadRequest)
 		return
 	}
 	s.mu.Lock()

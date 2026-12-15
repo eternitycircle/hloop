@@ -4,17 +4,24 @@ on:
     tags: ["v*"]
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
-          go-version: "1.24"
+          go-version: stable
           cache: false # no third-party dependencies, so no go.sum to key a cache on
-      - run: go test ./...
+      - run: go vet ./...
+      - run: go test -race ./...
       - run: scripts/build-all.sh "${GITHUB_REF_NAME#v}"
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
+        with:
+          subject-path: "dist/hloop_*"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

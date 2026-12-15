@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- **Sandbox `.git` protection & hardened host `git` invocations (Round 2 W1):** A sandboxed agent could previously write `core.fsmonitor` or hooks into `.git/config` / `.git/hooks`, causing `hloop`'s own host `git` commands to execute attacker commands outside the sandbox. `bwrap` and `docker` sandboxes now bind `.git/config` and `.git/hooks` (including worktree/submodule `gitdir`/`commondir`) read-only, all non-test `git` calls route through a single hardened helper (`store.GitCommand` with `core.fsmonitor=false`, `core.hooksPath=<DevNull>`, `protocol.ext.allow=never`, and `--no-ext-diff --no-textconv`), and `hloop doctor` verifies `.git` protection inside the sandbox.
+- **Scrubbed gate environments & race-free PATH resolution (Round 2 W2):** `RunGate` previously passed the full host environment (including `HLOOP_*` notification, relay, and TOTP secrets) to gate commands and mutated process-wide `PATH` via `os.Setenv`. Gates now use `adapter.SanitizeAgentEnv` (also stripping `HLOOP_RELAY_*`) and resolve `PATH` without mutating process state.
+- **Untrusted GitHub issue import hardening (Round 2 W3):** `hloop github import` now always creates imported issues as `proposed` regardless of `remote_tasks`, filters by `github.trusted_authors` / `--allow-author` (with `--all-authors` marking untrusted authors), strips NUL/control characters, caps titles (200 chars) and bodies (4000 chars), separates `gh` stdout/stderr, and deduplicates by issue URL.
+- **Structured-only budget tracking & `hloop budget` command (Round 2 W4):** Replaced free-text cost scraping (which could be spoofed by agent prose and missed JSON output) with `store.ParseStructuredCostUSD` gated on an adapter's declared `cost_json_key`. Added warnings when `max_budget_usd` is set on adapters without a cost source, plus `hloop budget status` and audit-logged `hloop budget reset`.
+- **Relay trusted-proxy throttling & auth-before-decode (Round 2 W5):** Added `--trusted-proxy <CIDR[,CIDR...]>` to `hloop relay serve` (using the right-most untrusted `X-Forwarded-For` entry only when the connection comes from a trusted proxy) so one client's auth failures behind a reverse proxy cannot lock out other clients, and moved `/v1/reply` authentication ahead of JSON body decoding.
+- **CI, release & supply-chain hardening (Round 2 W6):** Pinned all GitHub Actions in `.github/workflows/*.yml` to full 40-character commit SHAs (enforced by `TestWorkflowActionsPinnedToFullSHA`), added `permissions: contents: read` and `govulncheck@v1.11.0` to CI, switched CI/release builds to `go-version: stable` (keeping a `1.24` min-Go build job), added `actions/attest-build-provenance` to releases, and added CodeQL and Dependabot workflows.
+- **Zero-config safety warnings, doctor network note & security docs alignment (Round 2 W7):** Zero-config `hloop run "<prompt>"` now creates a throwaway `hloop/quick-*` branch whenever the current branch is not already `hloop/*` (including detached HEAD), warns on uncommitted changes, and notes that auto-detected test gates run on the host outside the sandbox. `hloop doctor` warns when `sandbox.network` is not `none`, and `SECURITY.md` / `docs/reference/10-safety.md` document what runs on the host and all Round 2 protections.
+
 ## [0.8.0] - 2026-12-14
 
 ### Added

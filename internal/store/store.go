@@ -275,6 +275,10 @@ type NotifyCfg struct {
 	Events []string `json:"events"` // blocker, complete, rate_limited, error, review, digest, check
 }
 
+type GitHubCfg struct {
+	TrustedAuthors []string `json:"trusted_authors,omitempty"` // GitHub logins trusted for `hloop github import`
+}
+
 type Config struct {
 	Version      int              `json:"version"`
 	Name         string           `json:"name"`
@@ -282,6 +286,7 @@ type Config struct {
 	Agents       map[string]Agent `json:"agents"`
 	Pipeline     []string         `json:"pipeline"` // pipeline[0] is the primary (builder) agent
 	Notify       NotifyCfg        `json:"notify"`
+	GitHub       GitHubCfg        `json:"github,omitempty"`
 	RemoteTasks  string           `json:"remote_tasks"` // "approve" (default) or "auto": tasks added from a phone
 	AutoResume   bool             `json:"auto_resume"`  // start a run right after a blocker is answered
 	CommitLedger bool             `json:"commit_ledger"`

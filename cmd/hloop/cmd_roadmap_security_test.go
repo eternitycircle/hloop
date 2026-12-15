@@ -62,22 +62,34 @@ func TestGitHubImportValidationProposedAndDedup(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "proj")
 	_ = os.MkdirAll(filepath.Join(dir, ".loop"), 0o750)
 	p := store.Project{Root: dir}
-	cfg := store.DefaultConfig("proj", "agy") // RemoteTasks == "approve"
+	cfg := store.DefaultConfig("proj", "agy")
+	cfg.RemoteTasks = "auto" // even under auto, GitHub issues MUST stay TaskProposed
+	cfg.GitHub.TrustedAuthors = []string{"maintainer"}
 	_ = p.SaveConfig(cfg)
 
-	issues := []ghIssue{{Number: 7, Title: "Fix crash", Body: "details", URL: "https://github.com/o/r/issues/7"}}
-	n1, err := importGitHubIssues(p, cfg, issues)
-	if err != nil || n1 != 1 {
-		t.Fatalf("first import: n=%d err=%v", n1, err)
+	issues := []ghIssue{
+		{Number: 7, Title: "Fix\x00 crash", Body: strings.Repeat("a", 4100), URL: "https://github.com/o/r/issues/7", Author: ghAuthor{Login: "maintainer"}},
+		{Number: 8, Title: "Stranger issue", Body: "evil", URL: "https://github.com/o/r/issues/8", Author: ghAuthor{Login: "stranger"}},
+	}
+	n1, skipped, err := importGitHubIssues(p, cfg, issues, ghImportOpts{})
+	if err != nil || n1 != 1 || skipped != 1 {
+		t.Fatalf("first import: n=%d skipped=%d err=%v", n1, skipped, err)
 	}
 	l, _ := store.LoadLedger(p)
 	if len(l.Tasks) != 1 || l.Tasks[0].Status != store.TaskProposed {
-		t.Fatalf("expected TaskProposed under remote_tasks=approve, got %+v", l.Tasks)
+		t.Fatalf("expected TaskProposed even under remote_tasks=auto, got %+v", l.Tasks)
 	}
-	// Re-importing same issue must deduplicate (0 added).
-	n2, err := importGitHubIssues(p, cfg, issues)
-	if err != nil || n2 != 0 {
-		t.Fatalf("expected 0 duplicates on re-import, got n=%d err=%v", n2, err)
+	if strings.Contains(l.Tasks[0].Title, "\x00") || !strings.Contains(l.Tasks[0].Detail, "[truncated]") {
+		t.Fatalf("expected NUL stripped and body truncated: title=%q detail_len=%d", l.Tasks[0].Title, len(l.Tasks[0].Detail))
+	}
+	// Re-importing same issue URL must deduplicate (0 added); --all-authors imports #8 with untrusted marker.
+	n2, _, err := importGitHubIssues(p, cfg, issues, ghImportOpts{AllAuthors: true})
+	if err != nil || n2 != 1 {
+		t.Fatalf("expected 1 new untrusted issue (0 dupes), got n=%d err=%v", n2, err)
+	}
+	l2, _ := store.LoadLedger(p)
+	if !strings.HasPrefix(l2.Tasks[1].Detail, "[untrusted author: stranger]") {
+		t.Fatalf("expected untrusted author marker, got: %q", l2.Tasks[1].Detail)
 	}
 }
 

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -21,7 +20,7 @@ func gitOut(dir string, args ...string) (string, error) {
 }
 
 func gitRaw(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
+	cmd := GitCommand(dir, args...)
 	cmd.Dir = dir
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb

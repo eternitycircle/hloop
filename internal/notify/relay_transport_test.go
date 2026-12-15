@@ -90,3 +90,55 @@ func TestRelayAuthThrottleIgnoresXFFAndRecovers(t *testing.T) {
 		t.Fatalf("expected recovery to 401 after 5m window, got %d", resp2.StatusCode)
 	}
 }
+
+func TestRelayTrustedProxyAndAuthBeforeDecode(t *testing.T) {
+	proxies, err := ParseTrustedProxies("127.0.0.1/32,10.0.0.0/8")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs := NewRelayServer("good-token")
+	rs.TrustedProxies = proxies
+	srv := httptest.NewServer(rs.Handler())
+	defer srv.Close()
+
+	// Unauthenticated /v1/reply with malformed JSON must return 401 (not 400).
+	reqBad, _ := http.NewRequest(http.MethodPost, srv.URL+"/v1/reply?user=slack:U1", http.NoBody)
+	reqBad.Header.Set("Authorization", "Bearer wrong")
+	respBad, err := srv.Client().Do(reqBad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	respBad.Body.Close()
+	if respBad.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 before body decode, got %d", respBad.StatusCode)
+	}
+
+	// 10 failures from client 203.0.113.5 behind trusted proxy (multi-hop XFF) throttle 203.0.113.5...
+	for i := 0; i < 10; i++ {
+		req, _ := http.NewRequest(http.MethodGet, srv.URL+"/v1/poll?user=slack:U1", nil)
+		req.Header.Set("Authorization", "Bearer wrong")
+		req.Header.Set("X-Forwarded-For", "198.51.100.1, 203.0.113.5, 10.0.0.2")
+		resp, _ := srv.Client().Do(req)
+		if resp != nil {
+			resp.Body.Close()
+		}
+	}
+	reqThrot, _ := http.NewRequest(http.MethodGet, srv.URL+"/v1/poll?user=slack:U1", nil)
+	reqThrot.Header.Set("Authorization", "Bearer wrong")
+	reqThrot.Header.Set("X-Forwarded-For", "203.0.113.5, 10.0.0.2")
+	respThrot, _ := srv.Client().Do(reqThrot)
+	respThrot.Body.Close()
+	if respThrot.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("expected 429 for throttled client behind proxy, got %d", respThrot.StatusCode)
+	}
+
+	// ...but a DIFFERENT client (203.0.113.9) behind the same proxy is NOT throttled.
+	reqOther, _ := http.NewRequest(http.MethodGet, srv.URL+"/v1/poll?user=slack:U1", nil)
+	reqOther.Header.Set("Authorization", "Bearer wrong")
+	reqOther.Header.Set("X-Forwarded-For", "203.0.113.9, 10.0.0.2")
+	respOther, _ := srv.Client().Do(reqOther)
+	respOther.Body.Close()
+	if respOther.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 (not 429) for other client behind proxy, got %d", respOther.StatusCode)
+	}
+}

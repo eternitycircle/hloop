@@ -541,6 +541,13 @@ func cmdConfig(args []string) error {
 			return fmt.Errorf("max_budget_usd must be a non-negative number")
 		}
 		cfg.Limits.MaxBudgetUSD = v
+		if v > 0 {
+			if b, ok := cfg.Agents["builder"]; ok {
+				if ad, lerr := adapter.Load(b.Adapter, p.Dir()); lerr == nil && ad.CostJSONKey == "" {
+					fmt.Fprintf(os.Stderr, "warning: max_budget_usd is NOT enforced for adapter %q (no structured cost_json_key); consider the harness's own budget flags via extra_args\n", ad.Name)
+				}
+			}
+		}
 	case "turn_pause_seconds":
 		n, err := atoi()
 		if err != nil {
@@ -883,10 +890,68 @@ func cmdDoctor(args []string) error {
 	if p.RunActive() {
 		ok("a run is active right now")
 	}
+	if cfg.Limits.MaxBudgetUSD > 0 {
+		bName := ""
+		if a, ok := cfg.Agents["builder"]; ok && a.Adapter != "" {
+			bName = a.Adapter
+		} else {
+			for _, a := range cfg.Agents {
+				if a.Adapter != "" {
+					bName = a.Adapter
+					break
+				}
+			}
+		}
+		if bName != "" {
+			if ad, aerr := adapter.Load(bName, p.Dir()); aerr == nil && strings.TrimSpace(ad.CostJSONKey) == "" {
+				warn("limits.max_budget_usd is $%.2f but adapter %q has no cost_json_key; spend cannot be enforced automatically", cfg.Limits.MaxBudgetUSD, bName)
+			}
+		}
+	}
 	if cfg.Sandbox.Mode != "" && cfg.Sandbox.Mode != "none" {
 		runDoctorSandboxSelfTest(cfg.Sandbox, p.Root, ok, warn, fail)
 	}
 	return doctorResult(bad)
+}
+
+func cmdBudget(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("usage: hloop budget status | reset [-C <dir|name>]")
+	}
+	sub, rest := args[0], args[1:]
+	fs := newFS("budget " + sub)
+	dir := fs.String("C", "", "project directory or name")
+	if _, err := parseArgs(fs, rest); err != nil {
+		return err
+	}
+	p, cfg, err := loadProject(*dir)
+	if err != nil {
+		return err
+	}
+	switch sub {
+	case "status":
+		st := p.LoadState()
+		fmt.Printf("Spent: $%.4f", st.SpentUSD)
+		if cfg.Limits.MaxBudgetUSD > 0 {
+			fmt.Printf(" / $%.2f", cfg.Limits.MaxBudgetUSD)
+		}
+		fmt.Println()
+		return nil
+	case "reset":
+		if err := humanOnly("reset budget spend"); err != nil {
+			return err
+		}
+		prev := p.LoadState().SpentUSD
+		if err := p.UpdateState(func(s *store.State) { s.SpentUSD = 0 }); err != nil {
+			return err
+		}
+		_ = store.AppendAudit(p, store.AuditEvent{
+			Actor: "cli", Action: "budget.reset", Project: projectName(p, cfg), Outcome: "ok", Detail: fmt.Sprintf("reset from $%.4f", prev),
+		})
+		fmt.Printf("Budget spend reset (was $%.4f).\n", prev)
+		return nil
+	}
+	return fmt.Errorf("unknown budget subcommand %q (status or reset)", sub)
 }
 
 func runDoctorSandboxSelfTest(sb store.SandboxCfg, root string, ok, warn, fail func(string, ...any)) {
@@ -902,6 +967,9 @@ func runDoctorSandboxSelfTest(sb store.SandboxCfg, root string, ok, warn, fail f
 		for _, w := range warns {
 			warn("sandbox (%s): %s", sb.Mode, w)
 		}
+	}
+	if sb.Network != "none" {
+		warn("sandbox (%s): network is %q (not none); the agent can reach localhost services such as hloop ui or relay", sb.Mode, sb.Network)
 	}
 	tp := store.TrustPath()
 	// Self-test script: (a) runs, (b) trust store not visible, (c) write outside workspace fails, (d) non-root on Unix.
@@ -934,6 +1002,31 @@ func runDoctorSandboxSelfTest(sb store.SandboxCfg, root string, ok, warn, fail f
 		fail("sandbox (%s): running as uid 0 (root) — ensure --user mapping is active", sb.Mode)
 	} else {
 		ok("sandbox (%s): running as non-root user", sb.Mode)
+	}
+	if engine.IsGitRepo(root) {
+		gitScript := `if echo "# probe" >> .git/config 2>/dev/null; then echo "GIT_CFG=writable"; else echo "GIT_CFG=ro"; fi; ` +
+			`if touch .git/hooks/hloop-probe 2>/dev/null; then rm -f .git/hooks/hloop-probe; echo "GIT_HOOKS=writable"; else echo "GIT_HOOKS=ro"; fi; ` +
+			`if mv .git .git.bak 2>/dev/null; then mv .git.bak .git; echo "GIT_MV=allowed"; else echo "GIT_MV=blocked"; fi`
+		gbin, gargs := adapter.WrapSandbox(sb, root, "sh", []string{"-c", gitScript})
+		gout, _ := exec.Command(gbin, gargs...).CombinedOutput()
+		gs := string(gout)
+		if strings.Contains(gs, "GIT_CFG=ro") {
+			ok("sandbox (%s): .git/config is read-only inside sandbox", sb.Mode)
+		} else {
+			fail("sandbox (%s): .git/config is writable inside sandbox — ensure read-only overlay is active", sb.Mode)
+		}
+		if strings.Contains(gs, "GIT_HOOKS=ro") {
+			ok("sandbox (%s): .git/hooks is read-only inside sandbox", sb.Mode)
+		} else {
+			fail("sandbox (%s): .git/hooks is writable inside sandbox — ensure read-only overlay is active", sb.Mode)
+		}
+		if strings.Contains(gs, "GIT_MV=blocked") {
+			ok("sandbox (%s): renaming .git is blocked inside sandbox", sb.Mode)
+		} else {
+			fail("sandbox (%s): renaming .git succeeded inside sandbox — check read-only mount overlay", sb.Mode)
+		}
+	} else {
+		ok("sandbox (%s): skipped .git protection checks (not a git repository)", sb.Mode)
 	}
 }
 
