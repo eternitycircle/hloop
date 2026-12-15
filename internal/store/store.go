@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -153,7 +154,7 @@ func withFileLock(path string, fn func() error) error {
 			defer os.Remove(path)
 			return fn()
 		}
-		if !os.IsExist(err) {
+		if !os.IsExist(err) && !(runtime.GOOS == "windows" && os.IsPermission(err)) {
 			return err
 		}
 		if st, e := os.Stat(path); e == nil && time.Since(st.ModTime()) > 30*time.Second {
