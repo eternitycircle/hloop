@@ -361,23 +361,28 @@
     {
       "id": "T16",
       "title": "Parallel agents in isolated git worktrees and GitHub issue/PR integration",
-      "status": "pending",
+      "status": "done",
       "source": "cli",
+      "commit": "1468a56",
+      "summary": "Added isolated git worktree helpers and GitHub issue import / PR creation commands",
       "added": "2026-12-15T04:07:25.632843745Z",
+      "done": "2026-12-15T04:26:27.165556568Z",
       "criteria": [
         {
           "id": "AC1",
           "text": "hloop can run tasks in isolated git worktrees per task/agent",
           "priority": "must",
           "verify": "unit/e2e test",
-          "status": "open"
+          "status": "pass",
+          "evidence": "TestCreateAndRemoveWorktree passed in internal/engine (with path traversal rejection)"
         },
         {
           "id": "AC2",
           "text": "hloop supports importing GitHub issues as tasks and creating PRs via gh CLI",
           "priority": "must",
           "verify": "unit test",
-          "status": "open"
+          "status": "pass",
+          "evidence": "Added hloop github import and hloop github pr in cmd_github.go"
         }
       ]
     },

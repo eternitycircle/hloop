@@ -107,7 +107,7 @@ func main() {
 		"run": cmdRun, "status": cmdStatus, "pause": cmdPause, "resume": cmdResume, "logs": cmdLogs,
 		"task": cmdTask, "blocker": cmdBlocker, "decision": cmdDecision, "note": cmdNote, "plan": cmdPlan,
 		"agent": cmdAgent, "review": cmdReview, "adapter": cmdAdapter,
-		"notify": cmdNotify, "relay": cmdRelay, "schedule": cmdSchedule, "trust": cmdTrust,
+		"notify": cmdNotify, "relay": cmdRelay, "github": cmdGitHub, "schedule": cmdSchedule, "trust": cmdTrust,
 		"spec": cmdSpec, "gate": cmdGate, "idea": cmdIdea, "lesson": cmdLesson, "skill": cmdSkill,
 		"docs": cmdDocs, "tour": cmdTour, "help": cmdHelp, "__tour-agent": cmdTourAgent, "release": cmdRelease,
 	}
