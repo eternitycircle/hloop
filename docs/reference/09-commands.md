@@ -15,13 +15,13 @@ Every command accepts `-C <dir-or-project-name>` to act on a project other than 
 
 | Command | Does |
 |---|---|
-| `hloop setup [--project] [--show] [--adapter ..] [--tier ..] [--agents ..]` | configure default harness, model tier, and agents (global or per-project) |
+| `hloop setup [--project] [--show] [--adapter ..] [--tier ..] [--agents ..] [--sandbox ..] [--skip-permissions]` | configure default harness, model tier, sandbox, and agents (global or per-project) |
 | `hloop init [--ai] [--from PATH]... [--yes] [--adapter NAME] [--name NAME]` | new project: questionnaire, or an AI interview (`--ai`) |
 | `hloop init --verify` | are the documents complete enough to start? |
 | `hloop init --upgrade [--refresh-prompts]` | add what a project made by an older hloop is missing |
 | `hloop adopt [--interactive] [--print-prompt] [--no-run]` | existing project: an agent writes `.loop/` from the repo and its docs |
 | `hloop projects [list\|add DIR\|remove NAME]` | the project registry |
-| `hloop doctor` | check the whole setup |
+| `hloop doctor [--fix]` | check the whole setup (`--fix` adds detected test gate and enables `bwrap`/`docker` sandbox) |
 | `hloop trust [--show] [--yes]` | review and approve the loop configuration |
 | `hloop skill install [--agents-md] [--global]` | let interactive harness sessions drive hloop |
 
@@ -63,7 +63,10 @@ Every command accepts `-C <dir-or-project-name>` to act on a project other than 
 
 | Command | Does |
 |---|---|
-| `hloop run [--max-turns N] [--force] [--quiet]` | run the loop now |
+| `hloop run ["PROMPT"] [--max-turns N] [--force] [--quiet]` | run the loop now (with a prompt: zero-config init + branch + queue + run) |
+| `hloop ui [--listen 127.0.0.1:8788]` | local loopback-only Kanban web dashboard (`/`, `/api/status`) |
+| `hloop github import [--label L] [--limit 10] \| pr [--draft] [--base main]` | import open GitHub issues or create a PR via `gh` |
+| `hloop mcp serve` | read-only stdio MCP server (`hloop_status`, `hloop_tasks`) |
 | `hloop status [--all] [--json]` | where things stand |
 | `hloop pause` / `resume` | stop / continue (resume also clears backoff and failure counters) |
 | `hloop logs [-f] [-n N] [--agent]` | loop log, or the latest agent output |
@@ -128,6 +131,8 @@ Every command accepts `-C <dir-or-project-name>` to act on a project other than 
 | `sandbox.image` | | container image for `docker` mode |
 | `sandbox.network` | none | `none` or `bridge` |
 | `sandbox.skip_permissions` | false | allow `--dangerously-skip-permissions` |
+| `sandbox.env` | | comma-separated env var names to pass into sandbox |
+| `sandbox.mounts` | | comma-separated `/abs/path:ro\|rw` extra mounts |
 | `guard.allowed_paths` | | comma-separated repo path prefixes/globs |
 | `guard.denied_paths` | | comma-separated repo path prefixes/globs |
 | `guard.path_scope` | off | `block`, `notify`, or `off` |

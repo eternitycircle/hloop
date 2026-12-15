@@ -1,6 +1,6 @@
 # Troubleshooting and FAQ
 
-Start every diagnosis with `hloop doctor`. It checks git, your harness binary, configuration, trust approval, gates, project definition, and schedule.
+Start every diagnosis with `hloop doctor` (or `hloop doctor --fix` to automatically add a detected test gate and enable `bwrap`/`docker` sandboxing when available). It checks git, your harness binary, configuration, trust approval, gates, project definition, schedule, and sandbox self-test.
 
 ## Common problems
 
@@ -81,12 +81,24 @@ Start every diagnosis with `hloop doctor`. It checks git, your harness binary, c
   env | grep HLOOP_ALLOWED_CHANNELS
   ```
 
-### Sandbox mode fails to start the harness
-- **Cause**: `docker` or `bwrap` is not installed, `sandbox.image` is missing or not pulled, or `sandbox.network none` blocks the harness from reaching its LLM API.
-- **Fix**: Verify `docker` or `bwrap` works on the host, pull the configured image, or switch network mode to `bridge`:
+### Sandbox mode fails to start the harness or fails `hloop doctor` self-test
+- **Cause**: `docker` or `bwrap` is not installed, `sandbox.image` is missing or not pulled, an extra mount in `sandbox.mounts` overlaps `~/.config/harness-loop`, a required API key is not listed in `sandbox.env`, or `sandbox.network none` blocks the harness from reaching its LLM API.
+- **Fix**: Run `hloop doctor` to see which self-test check failed, verify `docker` or `bwrap` works on the host, pull the configured image, pass needed API keys with `hloop config set sandbox.env <VAR>`, or switch network mode to `bridge`:
   ```sh
   hloop config set sandbox.network bridge
   ```
+
+### `hloop ui` refuses to start or returns `403 forbidden host`
+- **Cause**: `hloop ui` only binds to loopback addresses (`127.0.0.1`, `::1`, `localhost`) and rejects non-loopback `Host` headers to prevent DNS rebinding.
+- **Fix**: Bind to a loopback address (default `127.0.0.1:8788`) and open it via `http://127.0.0.1:8788` or an SSH local port forward.
+
+### `hloop relay connect` refuses a plain `http://` URL
+- **Cause**: Non-loopback relay connections require `https://` so Bearer tokens are not sent in cleartext.
+- **Fix**: Put TLS in front of `hloop relay serve` (or pass `--tls-cert` and `--tls-key` directly) and connect with `https://`. Only pass `--allow-insecure-http` if you are on a trusted private transport.
+
+### `hloop github import` or `hloop github pr` fails
+- **Cause**: The GitHub CLI (`gh`) is not installed, not authenticated (`gh auth status`), or `--limit` is outside `1`–`100`.
+- **Fix**: Install and authenticate `gh` (`gh auth login`), then retry. Imported issues are held as `proposed` unless `remote_tasks` is set to `auto`.
 
 ### Where to find logs
 - Loop log: `.loop/runs/hloop.log`

@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Start with `hloop doctor`: it checks git, the harness, the configuration, approval, gates, the definition and the schedule.
+Start with `hloop doctor` (or `hloop doctor --fix` to add a detected test gate and enable `bwrap`/`docker` sandboxing): it checks git, the harness, the configuration, approval, gates, the definition, the schedule, and the sandbox self-test.
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
@@ -17,6 +17,7 @@ Start with `hloop doctor`: it checks git, the harness, the configuration, approv
 | `spec check` complains about vague wording | a criterion cannot be verified as written | rewrite it as something observable, with `:: how it is verified` |
 | remote command rejected as "locked" or "TOTP required" | TOTP 2FA is enabled, or 5 failed `/unlock` attempts triggered the 15-minute lockout | send `/unlock <6-digit-code>`, or wait 15 minutes after a lockout; check `hloop notify totp status` |
 | notification channel silently skipped or refused | blocked by `HLOOP_ALLOWED_CHANNELS` or `hloop notify policy` | check `hloop notify policy show` and your environment variables |
-| `sandbox.mode` fails to start the harness | `docker` or `bwrap` missing, image not pulled, or `sandbox.network none` blocks API calls | verify `docker`/`bwrap` works locally, check `sandbox.image`, or set `hloop config set sandbox.network bridge` |
+| `sandbox.mode` fails to start or fails `doctor` self-test | `docker` or `bwrap` missing, image not pulled, missing `sandbox.env`, overlapping `sandbox.mounts`, or `sandbox.network none` blocks API calls | run `hloop doctor`, check `sandbox.image`/`sandbox.env`, or set `hloop config set sandbox.network bridge` |
+| `hloop relay connect` refuses `http://` URL | non-loopback relay URLs require HTTPS | serve with TLS (`--tls-cert`/`--tls-key` or reverse proxy) and use `https://`, or pass `--allow-insecure-http` |
 
 Logs: `.loop/runs/hloop.log` (the loop), `.loop/runs/<time>-t<turn>-<agent>.log` (each agent session), and `.loop/audit.jsonl` (remote commands, 2FA, and trust events). They are private (`0600`) and not committed. See `docs/TROUBLESHOOTING.md` for more symptoms and the FAQ.

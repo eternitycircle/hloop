@@ -35,12 +35,12 @@ For deeper architectural detail and risk analysis, see `.loop/ARCHITECTURE.md`.
 
 | Path | Purpose |
 |---|---|
-| `cmd/hloop/` | CLI entry point (`main.go`), subcommand handlers (`cmd_*.go`), and end-to-end tests (`*e2e*_test.go`) |
-| `internal/store/` | Ledger, config, user defaults, file locking (`O_EXCL`), atomic writes, trust fingerprinting, view rendering, audit logging |
-| `internal/adapter/` | Built-in and custom harness adapters, `docker`/`bwrap` sandbox wrapping, OS-specific process-group handling |
-| `internal/engine/` | Loop engine, scope guards, git and path-scope detectors, gate/TDD verification, completion reports, release automation |
-| `internal/notify/` | Notification dispatchers (Slack, Discord, Teams, Telegram, ntfy, signed webhook, desktop), two-way listeners, RBAC, RFC 6238 TOTP, self-hosted relay |
-| `internal/scaffold/` | Project initialization, upgrade, repo discovery (`adopt`), built-in agent profiles, deterministic `spec check` |
+| `cmd/hloop/` | CLI entry point (`main.go`), subcommand handlers (`cmd_*.go`, including `cmd_github.go`, `cmd_ui.go`, `cmd_mcp.go`), and end-to-end tests (`*e2e*_test.go`) |
+| `internal/store/` | Ledger, config, user defaults, file locking (`O_EXCL`), atomic writes, `v2:` trust fingerprinting, budget helpers (`budget.go`), view rendering, audit logging |
+| `internal/adapter/` | Built-in and custom harness adapters, hardened `docker`/`bwrap` sandbox wrapping (`sandbox.go`), OS-specific process-group handling |
+| `internal/engine/` | Loop engine, scope guards, git and path-scope detectors, isolated git worktree helpers (`worktree.go`), gate/TDD verification, completion reports, release automation |
+| `internal/notify/` | Notification dispatchers (Slack, Discord, Teams, Telegram, ntfy, signed webhook, desktop), two-way listeners, RBAC, RFC 6238 TOTP (with replay protection), self-hosted relay |
+| `internal/scaffold/` | Project initialization, zero-config test-gate detection (`zeroconfig.go`), upgrade, repo discovery (`adopt`), built-in agent profiles, deterministic `spec check` |
 | `internal/sched/` | OS scheduler generation (cron, launchd, Windows Task Scheduler) |
 | `docs/` | User and developer documentation, plus `docs/embed.go` embedding `docs/reference/*.md` |
 | `scripts/` | `build-all.sh`, `install.sh`, `install.ps1`, `set-repo.sh` |
@@ -72,7 +72,7 @@ go build -o hloop ./cmd/hloop
 Build all six release archives (`linux`, `darwin`, `windows` on `amd64` and `arm64`) plus `checksums.txt` into `dist/`:
 
 ```sh
-scripts/build-all.sh 0.7.0
+scripts/build-all.sh 0.8.0
 ```
 
 ## Running tests and verification gates
@@ -91,7 +91,7 @@ go test -race ./...
 ```
 
 Notes on the test suite:
-- All 143 top-level tests across 8 packages run offline without calling any real LLM or external network service.
+- All 165 top-level tests across 8 packages run offline without calling any real LLM or external network service.
 - End-to-end tests in `cmd/hloop/` compile the binary once in `TestMain` and drive a POSIX shell fake harness (`e2e_test.go`). End-to-end tests are skipped on Windows.
 - If you run `go test ./...` from inside an `hloop` agent session (where `HLOOP_AGENT` and `HLOOP_PROJECT` are exported), clear those variables first so subprocess tests behave like a human shell:
   ```sh
@@ -121,11 +121,11 @@ Notes on the test suite:
 1. Ensure all release tasks are finished, no blockers are open, and `go vet ./... && go test ./...` pass on a clean working tree.
 2. Preview the release checks and brief:
    ```sh
-   hloop release 0.7.0 --dry-run
+   hloop release 0.8.0 --dry-run
    ```
 3. Run the release workflow to generate/update `docs/releases/v<version>.md`, `CHANGELOG.md`, and documentation, commit them, and create a local annotated tag:
    ```sh
-   hloop release 0.7.0 --tag
+   hloop release 0.8.0 --tag
    ```
    `hloop release` never pushes commits or tags.
 4. Review the generated commit and tag, then push the branch/PR and tag to GitHub when ready (see [PUBLISHING.md](PUBLISHING.md)). Pushing a `v*` tag triggers `.github/workflows/release.yml`, which runs `go test ./...`, builds all six platform archives via `scripts/build-all.sh`, and publishes the GitHub Release with `checksums.txt`.

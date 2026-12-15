@@ -39,4 +39,5 @@ These 13 pages are embedded in the binary for offline use via `hloop docs [topic
 ## Releases
 
 - [Changelog](../CHANGELOG.md) — Complete version history in Keep a Changelog format.
+- [v0.8.0 Release Notes](releases/v0.8.0.md) — Zero-config `hloop run`, `doctor --fix`, `hloop ui`, `hloop github`, `hloop mcp serve`, and security hardening (2026-12-14).
 - [v0.7.0 Release Notes](releases/v0.7.0.md) — First formal release (2026-12-14).

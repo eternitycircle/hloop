@@ -15,6 +15,18 @@ hloop version
 hloop adapter list
 ```
 
+## Zero-config shortcut
+
+If you want to try `hloop` on a repository in a single command without running `init` first:
+
+```sh
+hloop run "fix the failing tests"
+```
+
+`hloop` detects your installed harness (or uses your global default), adds a test gate if it finds `go.mod`, `package.json`, `pyproject.toml`, `pytest.ini`, or `Cargo.toml`, initializes and trusts `.loop/`, creates a `hloop/quick-<timestamp>` branch if you are on `main` or `master`, queues the task, and starts the loop.
+
+For full control over setup, gates, specs, and agents, follow the guided steps below.
+
 ## 1. Try the interactive demo (optional, no AI required)
 
 Before touching a real repository, run the built-in tour on a throwaway project:
@@ -89,10 +101,10 @@ hloop task list
 
 ## 7. Run the loop and inspect the result
 
-Check your setup, then run the loop:
+Check your setup (add `--fix` to automatically add a detected test gate and enable `bwrap` or `docker` sandboxing if available), then run the loop:
 
 ```sh
-hloop doctor
+hloop doctor --fix
 hloop run
 ```
 
@@ -106,6 +118,9 @@ hloop task report T1
 
 ## Next steps
 
+- View live progress in a local loopback Kanban board: `hloop ui`
+- Import GitHub issues or open a PR via `gh`: `hloop github import` / `hloop github pr`
+- Expose project status and tasks to MCP-compatible IDEs: `hloop mcp serve`
 - Run automatically on a schedule: `hloop schedule install`
 - Add remote notifications and 2FA: [NOTIFICATIONS.md](NOTIFICATIONS.md)
 - Enable sandbox isolation and path-scope guardrails: [CONFIGURATION.md](CONFIGURATION.md)

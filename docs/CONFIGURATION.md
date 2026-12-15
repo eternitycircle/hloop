@@ -8,7 +8,7 @@ Configure your default harness, model tier, and default extra agents once for al
 hloop setup
 
 # Or non-interactive
-hloop setup --adapter agy --tier standard --agents reviewer
+hloop setup --adapter agy --tier standard --agents reviewer --sandbox bwrap
 
 # Inspect current global defaults
 hloop setup --show
@@ -41,7 +41,11 @@ hloop config set sandbox.mode docker        # none | docker | bwrap
 hloop config set sandbox.image hloop-sandbox:latest
 hloop config set sandbox.network none       # none | bridge
 hloop config set sandbox.skip_permissions false  # true | false (allow --dangerously-skip-permissions)
+hloop config set sandbox.env "ANTHROPIC_API_KEY,OPENAI_API_KEY"  # extra env vars passed into sandbox
+hloop config set sandbox.mounts "/opt/tools:ro"                  # extra /abs/path:ro|rw mounts
 ```
+
+`sandbox.mounts` refuses paths that overlap `~/.config/harness-loop` (including via symlinks) and warns on `~/.ssh`, `~/.aws`, and `~/.gnupg`. Run `hloop doctor` to execute the built-in sandbox self-test (verifies command execution, trust-store isolation, read-only rootfs, and non-root UID).
 
 ### Path-Scope Guardrails
 Restrict which repository paths an agent is allowed to modify:

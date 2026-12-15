@@ -10,6 +10,10 @@ hloop doctor
 
 Use `--refresh-prompts` unless you edited `prompts/builder.md`, `reviewer.md`, `planner.md`, `spec-writer.md` or `interviewer.md` yourself; then compare by hand. The prompts are what teach agents about new features.
 
+## From 0.7.0 to 0.8.0
+
+Nothing to migrate; existing `.loop/` projects load unchanged and legacy `trust.json` entries upgrade transparently to canonical `v2:` fingerprints on first check. New: zero-config `hloop run "<prompt>"`, `hloop doctor --fix`, `hloop ui`, `hloop github import|pr`, `hloop mcp serve`, `sandbox.env`/`sandbox.mounts` and `doctor` sandbox self-test, native relay TLS (`--tls-cert`/`--tls-key`), and TOTP `/note` gating + replay protection. Note that `hloop relay serve` now defaults to `127.0.0.1:8787` and `hloop relay connect` requires `https://` for non-loopback URLs unless `--allow-insecure-http` is passed.
+
 ## From 0.6.x to 0.7.0
 
 Nothing to migrate; existing `.loop/` projects load unchanged. New: `hloop setup` for global/per-project defaults, Slack/Discord/Teams two-way bots and signed webhooks, `hloop notify totp`, `hloop notify policy`, `hloop notify role`, `hloop relay`, `sandbox.*` wrapping, `guard.allowed_paths`/`denied_paths`, and `.loop/audit.jsonl`.

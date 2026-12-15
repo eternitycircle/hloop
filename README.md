@@ -77,15 +77,16 @@ See [docs/README.md](docs/README.md) for the full documentation index.
 
 ## Release Notes
 
+* **[v0.8.0](docs/releases/v0.8.0.md)** — Zero-config `hloop run "<prompt>"`, `hloop doctor --fix`, loopback Kanban Web UI (`hloop ui`), GitHub issue/PR commands (`hloop github`), read-only stdio MCP server (`hloop mcp serve`), and security hardening across sandboxes, trust `v2:`, TOTP replay protection, and relay transport/ownership.
 * **[v0.7.0](docs/releases/v0.7.0.md)** — First formal release: `agy` and Claude Code verified, `hloop setup`, Slack/Discord/Teams/signed webhooks, self-hosted relay, corporate channel policy, TOTP 2FA with brute-force lockout, sandbox mode, path-scope guardrails, and JSONL audit logging.
-* **[Full Changelog](CHANGELOG.md)** — Complete release history from `0.4.0` through `0.7.0`.
+* **[Full Changelog](CHANGELOG.md)** — Complete release history from `0.4.0` through `0.8.0`.
 
 ---
 
 ## Verification Status
 
 * **Verified harnesses**: **Antigravity (`agy` 1.5.30)** and **Claude Code** verified end-to-end on Linux.
-* **Tests**: 143 top-level unit and end-to-end tests passing across all 8 Go packages (`go test ./...`, `go vet ./...`, zero third-party dependencies).
+* **Tests**: 165 top-level unit and end-to-end tests passing across all 8 Go packages (`go test ./...`, `go vet ./...`, zero third-party dependencies).
 * **Static analysis**: `govulncheck` (0 third-party vulnerabilities) and `gosec` triaged and hardened.
 * **Not yet verified on real hardware/accounts**: Cursor, Devin, Muse, OpenClaw adapters; macOS and Windows runtime execution (cross-compiled and vetted).
 

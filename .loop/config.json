@@ -11,13 +11,13 @@
   },
   "agents": {
     "builder": {
-      "adapter": "claude-code",
+      "adapter": "agy",
       "role": "builder",
       "prompt": "prompts/builder.md",
       "mode": "write",
       "trigger": "every_turn",
       "session": "fresh",
-      "tier": "critical"
+      "tier": "standard"
     }
   },
   "pipeline": [

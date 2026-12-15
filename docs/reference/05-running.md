@@ -4,10 +4,12 @@
 
 ```sh
 hloop run                   # until done, blocked, out of quota, or the turn cap (default 25)
+hloop run "fix the tests"   # zero-config: initializes .loop/ if missing, branches off main/master, queues and runs
 hloop run --max-turns 3
 hloop run --force           # ignore a rate-limit backoff
 hloop logs -f               # follow the loop log
 hloop logs --agent          # the latest agent's own output
+hloop ui                    # local loopback Kanban dashboard on http://127.0.0.1:8788
 ```
 
 Each turn:
