@@ -69,7 +69,8 @@ hloop notify totp disable
 
 When `totp.enabled` is `true` in `notify.json`:
 * Read-only commands (`/status`, `/tasks`, `/show`, `/blockers`, `/decisions`, `/ideas`, `/lessons`, `/projects`, `/use`, `/help`) remain immediately accessible.
-* High-impact commands and buttons (`/run`, `/pause`, `/resume`, `/review`, `/approve`, `/discard`, `/decide`, `/add`, `/answer`) require `/unlock <6-digit-code>` first (default 15-minute unlock window).
-* **Brute-force protection**: 5 consecutive failed `/unlock` attempts lock `/unlock` for 15 minutes.
+* High-impact commands and buttons (`/run`, `/pause`, `/resume`, `/review`, `/approve`, `/discard`, `/decide`, `/add`, `/answer`, `/note`) require `/unlock <6-digit-code>` first (default 15-minute unlock window).
+* **Replay & brute-force protection**: each TOTP code is single-use (replayed codes within the same 30-second step are rejected and audited as `denied`), and 5 consecutive failed `/unlock` attempts lock `/unlock` for 15 minutes.
+* **Channel visibility**: Slack and Discord bot replies are posted into the configured channel and are visible to every member of that channel.
 * **Live reload**: `hloop notify listen` live-reloads `notify.json`, so TOTP, policy, and role updates apply without restarting the listener.
 * All remote commands and unlock attempts are recorded in `.loop/audit.jsonl`.
